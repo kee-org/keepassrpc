@@ -67,6 +67,15 @@ namespace KeePassRPC
 
             // Can send new DTO format
             "KPRPC_FEATURE_DTO_V2",
+
+            // DTO v2 revision 2: hidden entries are excluded from v2 results, AddEntry honours
+            // behaviour/authenticationMethods, placeholderHandling is persisted, null
+            // matcherConfigs/uuid tolerated, standard icon IDs are offset correctly, saves no
+            // longer replace stored placeholders in username/password or discard field matcher
+            // data, AllIcons returns null for an unknown database. Servers with this feature also provide
+            // GeneratePasswordWithoutBackup, GeneratePasswordFromProfileWithoutBackup and BackupGeneratedPassword,
+            // so clients can generate passwords without a backup entry and ask for one only when the user uses it.
+            "KPRPC_FEATURE_DTO_V2_R2",
             
             // GeneratePasswordFromProfile generates a password from a client-supplied profile (length, allowed
             // characters, required character sets and a maximum run of repeated characters)
