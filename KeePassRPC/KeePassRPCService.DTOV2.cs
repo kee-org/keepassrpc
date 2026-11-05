@@ -99,6 +99,7 @@ namespace KeePassRPC
             }
 
             Icon icon = _iconConverter.iconToDto(ClientMetadata, pwe.CustomIconUuid, pwe.IconId);
+            string expiryTime = EntryExpiry.ToDtoValue(pwe.Expires, pwe.ExpiryTime);
 
             if (fullDetails)
             {
@@ -120,13 +121,13 @@ namespace KeePassRPC
                     MemUtil.ByteArrayToHexString(pwe.Uuid.UuidBytes),
                     GetGroup2FromPwGroup(pwe.ParentGroup), icon,
                     GetDatabase2FromPwDatabase(db, false, true, urlRequired), matchAccuracy, mc,
-                    conf.AuthenticationMethods);
+                    conf.AuthenticationMethods, expiryTime);
             }
 
             return new LightEntry2(urls.ToArray(),
                 pwe.Strings.ReadSafe(PwDefs.TitleField),
                 MemUtil.ByteArrayToHexString(pwe.Uuid.UuidBytes),
-                icon, usernameName, usernameValue, conf.AuthenticationMethods);
+                icon, usernameName, usernameValue, conf.AuthenticationMethods, expiryTime);
         }
 
         private Group2 GetGroup2FromPwGroup(PwGroup pwg)
