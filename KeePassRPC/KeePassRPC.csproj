@@ -236,6 +236,7 @@
     <Compile Include="Models\DataExchange\V2\Group2.cs" />
     <Compile Include="Models\DataExchange\V2\Icon.cs" />
     <Compile Include="Models\DataExchange\V2\LightEntry2.cs" />
+    <Compile Include="Models\Entry2ConfigMapper.cs" />
     <Compile Include="Models\GuidService.cs" />
     <Compile Include="Models\IGuidService.cs" />
     <Compile Include="Models\Persistent\EntryConfigv1.cs" />

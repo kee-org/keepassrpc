@@ -46,7 +46,8 @@ namespace KeePassRPC
             }
 
             // Hide always blocks if matcher is even present
-            if (abortIfHidden && conf.MatcherConfigs.Any(mc => mc.MatcherType == EntryMatcherType.Hide))
+            if (abortIfHidden && conf.MatcherConfigs != null &&
+                conf.MatcherConfigs.Any(mc => mc != null && mc.MatcherType == EntryMatcherType.Hide))
                 return null;
 
             if (conf.AltUrls != null)
@@ -55,11 +56,13 @@ namespace KeePassRPC
             bool dbDefaultPlaceholderHandlingEnabled =
                 db.GetKPRPCConfig().DefaultPlaceholderHandling == PlaceholderHandling.Enabled;
 
-            foreach (Field field in conf.Fields)
+            foreach (Field field in conf.Fields ?? new Field[0])
             {
+                if (field == null)
+                    continue;
                 if (!fullDetails && field.ValuePath != PwDefs.UserNameField)
                     continue;
-                
+
                 var fieldPlaceholderHandling = field.PlaceholderHandling.GetValueOrDefault(PlaceholderHandling.Default);
                 bool enablePlaceholders = fieldPlaceholderHandling == PlaceholderHandling.Enabled ||
                                           (fieldPlaceholderHandling == PlaceholderHandling.Default &&
@@ -83,7 +86,9 @@ namespace KeePassRPC
                             ValuePath = field.ValuePath,
                             Value = field.Value,
                             Uuid = field.Uuid,
-                            MatcherConfigs = field.MatcherConfigs.Where(mc => mc != null).ToArray(),
+                            MatcherConfigs = field.MatcherConfigs != null
+                                ? field.MatcherConfigs.Where(mc => mc != null).ToArray()
+                                : new FieldMatcherConfig[0],
                             PlaceholderHandling = field.PlaceholderHandling,
                             Name = field.Name,
                             Page = field.Page,
@@ -109,7 +114,9 @@ namespace KeePassRPC
                 var temp = fields.ToArray();
                 var mc = (ClientMetadata != null && ClientMetadata.Features != null &&
                           ClientMetadata.Features.Contains("KPRPC_FEATURE_ENTRY_CLIENT_MATCHERS"))
-                    ? conf.MatcherConfigs
+                    ? (conf.MatcherConfigs != null
+                        ? conf.MatcherConfigs.Where(m => m != null).ToArray()
+                        : null)
                     : null;
                 return new Entry2(
                     urls.ToArray(), realm,
@@ -176,40 +183,36 @@ namespace KeePassRPC
             EntryConfigv2 conf =
                 (new EntryConfigv1(_host.Database.GetKPRPCConfig().DefaultMatchAccuracy))
                 .ConvertToV2(new GuidService());
-            List<Field> fields = new List<Field>();
+            IGuidService guidService = new GuidService();
 
-            foreach (ResolvedField incomingField in entry.Fields)
+            if (entry.Fields != null)
             {
-                if (incomingField.ValuePath == PwDefs.PasswordField)
+                foreach (ResolvedField incomingField in entry.Fields)
                 {
-                    pwe.Strings.Set(PwDefs.PasswordField,
-                        new ProtectedString(_host.Database.MemoryProtection.ProtectPassword, incomingField.Value));
-                }
-                else if (incomingField.ValuePath == PwDefs.UserNameField)
-                {
-                    pwe.Strings.Set(PwDefs.UserNameField,
-                        new ProtectedString(_host.Database.MemoryProtection.ProtectUserName, incomingField.Value));
-                }
+                    if (incomingField == null)
+                        continue;
 
-                fields.Add(new Field
-                {
-                    Name = incomingField.Name,
-                    Page = Math.Max(incomingField.Page, 1),
-                    ValuePath = incomingField.ValuePath,
-                    Uuid = incomingField.Uuid,
-                    Type = incomingField.Type,
-                    MatcherConfigs = incomingField.MatcherConfigs.Where(mc => mc != null).ToArray(),
-                    Value = incomingField.ValuePath == "." ? incomingField.Value : null
-                });
+                    if (incomingField.ValuePath == PwDefs.PasswordField)
+                    {
+                        pwe.Strings.Set(PwDefs.PasswordField,
+                            new ProtectedString(_host.Database.MemoryProtection.ProtectPassword, incomingField.Value));
+                    }
+                    else if (incomingField.ValuePath == PwDefs.UserNameField)
+                    {
+                        pwe.Strings.Set(PwDefs.UserNameField,
+                            new ProtectedString(_host.Database.MemoryProtection.ProtectUserName, incomingField.Value));
+                    }
+                }
             }
 
-            conf.Fields = fields.ToArray();
+            Entry2ConfigMapper.ApplyEntry2ToConfig(conf, entry, guidService);
 
             List<string> altUrls = new List<string>();
+            string[] incomingUrls = entry.Urls ?? new string[0];
 
-            for (int i = 0; i < entry.Urls.Length; i++)
+            for (int i = 0; i < incomingUrls.Length; i++)
             {
-                string url = entry.Urls[i];
+                string url = incomingUrls[i];
                 if (i == 0)
                 {
                     // We can't use the framework Uri.Port property here because
