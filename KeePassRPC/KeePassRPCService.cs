@@ -530,15 +530,36 @@ namespace KeePassRPC
 
             destination.CreateBackup(db);
 
+            // Work out whether the stored UserName/Password (which may be placeholders such as
+            // {REF:...}) should be kept. This must happen before any of the Set calls below, so
+            // that placeholders resolve against the entry as it was before this merge.
+            string storedUserName = destination.Strings.ReadSafe("UserName");
+            string incomingUserName = source.Strings.ReadSafe("UserName");
+            bool keepStoredUserName = PlaceholderMergeHelper.ShouldKeepStoredValue(storedUserName,
+                storedUserName != incomingUserName
+                    ? _keePassRpcPlugin.GetPwEntryStringFromDereferencableValue(destination, storedUserName, db)
+                    : storedUserName,
+                incomingUserName);
+
+            string storedPassword = destination.Strings.ReadSafe("Password");
+            string incomingPassword = source.Strings.ReadSafe("Password");
+            bool keepStoredPassword = PlaceholderMergeHelper.ShouldKeepStoredValue(storedPassword,
+                storedPassword != incomingPassword
+                    ? _keePassRpcPlugin.GetPwEntryStringFromDereferencableValue(destination, storedPassword, db)
+                    : storedPassword,
+                incomingPassword);
+
             destination.Strings.Set("Title", new ProtectedString(
                 _host.Database.MemoryProtection.ProtectTitle, source.Strings.ReadSafe("Title")));
             destConfig.HttpRealm = sourceConfig.HttpRealm;
             destination.IconId = source.IconId;
             destination.CustomIconUuid = source.CustomIconUuid;
-            destination.Strings.Set("UserName", new ProtectedString(
-                _host.Database.MemoryProtection.ProtectUserName, source.Strings.ReadSafe("UserName")));
-            destination.Strings.Set("Password", new ProtectedString(
-                _host.Database.MemoryProtection.ProtectPassword, source.Strings.ReadSafe("Password")));
+            if (!keepStoredUserName)
+                destination.Strings.Set("UserName", new ProtectedString(
+                    _host.Database.MemoryProtection.ProtectUserName, incomingUserName));
+            if (!keepStoredPassword)
+                destination.Strings.Set("Password", new ProtectedString(
+                    _host.Database.MemoryProtection.ProtectPassword, incomingPassword));
             destConfig.Fields = sourceConfig.Fields;
 
             // This algorithm could probably be made more efficient (lots of O(n) operations

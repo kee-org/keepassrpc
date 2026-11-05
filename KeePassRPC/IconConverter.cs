@@ -33,9 +33,23 @@ namespace KeePassRPC
         {
             var highestIndex = HighestKnownStandardIconIndex(clientMetadata);
 
-            return _standardIconsBase64.Skip(highestIndex).Select((data, index) => new IconData
+            return BuildUnknownIconData(_standardIconsBase64, highestIndex);
+        }
+
+        /// <summary>
+        /// Builds the standard icons the client does not yet know about. Ids are the
+        /// absolute index into the source array, so the first returned id is
+        /// <paramref name="highestKnownIndex"/> (not 0) when earlier icons are already known.
+        /// Host-free so it can be unit tested.
+        /// </summary>
+        public static IconData[] BuildUnknownIconData(string[] standardIconsBase64, int highestKnownIndex)
+        {
+            if (standardIconsBase64 == null)
+                return new IconData[0];
+
+            return standardIconsBase64.Skip(highestKnownIndex).Select((data, index) => new IconData
             {
-                Id = index.ToString(),
+                Id = (index + highestKnownIndex).ToString(),
                 Icon = data
             }).ToArray();
         }

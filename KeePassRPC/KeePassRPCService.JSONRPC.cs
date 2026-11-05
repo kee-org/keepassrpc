@@ -1114,7 +1114,10 @@ namespace KeePassRPC
             }
 
             var database = _host.MainWindow.DocumentManager.GetOpenDatabases()
-                .Single(db => db.IOConnectionInfo.Path == dbFileName);
+                .SingleOrDefault(db => db.IOConnectionInfo.Path == dbFileName);
+            if (database == null)
+                return null;
+
             var customIcons = new List<IconData>(database.CustomIcons.Count);
             foreach (var ci in database.CustomIcons)
             {
