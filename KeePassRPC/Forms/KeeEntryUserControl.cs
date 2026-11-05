@@ -185,16 +185,11 @@ namespace KeePassRPC.Forms
                     }
                     
                     // null checks shouldn't be necessary but seems to be bugs in Mono runtime sometimes relating to GetValueOrDefault so being over-cautious here
-                    var customFmc = field.MatcherConfigs != null ? field.MatcherConfigs.FirstOrDefault(fmc => fmc != null && (fmc.MatcherType == null || fmc.MatcherType.GetValueOrDefault(FieldMatcherType.Custom) == FieldMatcherType.Custom)) : null;
-                    string id = "";
-                    string name = "";
-                    if (customFmc != null)
-                    {
-                        var cmId = customFmc.CustomMatcher != null && customFmc.CustomMatcher.Ids != null ? customFmc.CustomMatcher.Ids.FirstOrDefault() : null;
-                        var cmName = customFmc.CustomMatcher != null && customFmc.CustomMatcher.Names != null ? customFmc.CustomMatcher.Names.FirstOrDefault() : null;
-                        if (cmId != null) id = cmId;
-                        if (cmName != null) name = cmName;
-                    }
+                    string id;
+                    string name;
+                    string unusedHtmlType;
+                    string unusedQuery;
+                    FieldMatcherConfig.GetPrimaryValues(field.MatcherConfigs, out id, out name, out unusedHtmlType, out unusedQuery);
                     ListViewItem lvi = new ListViewItem(new[] { name, value, id, type, field.Page.ToString() });
                     lvi.Tag = field;
                     AddFieldListItem(lvi);
@@ -637,7 +632,6 @@ namespace KeePassRPC.Forms
                     string type = Utilities.FieldTypeToDisplay(kff.Type, false);
                     int page = kff.Page;
                     
-                    var mc = FieldMatcherConfig.ForSingleClientMatch(kff.Id, kff.Name, kff.HtmlType, kff.QuerySelector);
                     var field = new Field
                     {
                         Name = displayName,
@@ -645,7 +639,8 @@ namespace KeePassRPC.Forms
                         ValuePath = tag.ValuePath,
                         Uuid = tag.Uuid,
                         Type = kff.Type,
-                        MatcherConfigs = new[] { mc },
+                        // Only the id/name/type/query shown in the editor change; labels, autocomplete values and other matcher data are preserved.
+                        MatcherConfigs = FieldMatcherConfig.ApplyPrimaryEdit(tag.MatcherConfigs, kff.Id, kff.Name, kff.HtmlType, kff.QuerySelector),
                         Value = !string.IsNullOrEmpty(kff.Value) ? kff.Value : null
                     };
                     if (kff.PlaceholderHandling == PlaceholderHandling.Default)

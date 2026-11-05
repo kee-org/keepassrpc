@@ -40,6 +40,28 @@ namespace KeePassRPC.Models.Shared
             return Equals((FieldMatcher)obj);
         }
 
+        // Deep copy: every member is copied, arrays included, so the clone can be edited without touching this instance.
+        public FieldMatcher Clone()
+        {
+            return new FieldMatcher
+            {
+                MatchLogic = MatchLogic,
+                Ids = CloneStrings(Ids),
+                Names = CloneStrings(Names),
+                Types = CloneStrings(Types),
+                Queries = CloneStrings(Queries),
+                Labels = CloneStrings(Labels),
+                AutocompleteValues = CloneStrings(AutocompleteValues),
+                MaxLength = MaxLength,
+                MinLength = MinLength
+            };
+        }
+
+        internal static string[] CloneStrings(string[] values)
+        {
+            return values != null ? (string[])values.Clone() : null;
+        }
+
         public override int GetHashCode()
         {
             unchecked
