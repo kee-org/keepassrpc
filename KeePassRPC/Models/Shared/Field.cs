@@ -18,7 +18,15 @@ namespace KeePassRPC.Models.Shared
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;
-            return Uuid.Equals(other.Uuid) && Name == other.Name && ValuePath == other.ValuePath && Value == other.Value && Page == other.Page && Type == other.Type && PlaceholderHandling == other.PlaceholderHandling && StructuralComparisons.StructuralEqualityComparer.Equals(MatcherConfigs, other.MatcherConfigs);
+            return string.Equals(Uuid, other.Uuid) && Name == other.Name && ValuePath == other.ValuePath && Value == other.Value && Page == other.Page && Type == other.Type && PlaceholderHandling == other.PlaceholderHandling && StructuralComparisons.StructuralEqualityComparer.Equals(MatcherConfigs, other.MatcherConfigs);
+        }
+
+        // Like Equals, but ignores Uuid and treats null and empty MatcherConfigs (and nested arrays) as the same.
+        public bool EqualsIgnoringUuid(Field other)
+        {
+            if (ReferenceEquals(null, other)) return false;
+            if (ReferenceEquals(this, other)) return true;
+            return Name == other.Name && ValuePath == other.ValuePath && Value == other.Value && Page == other.Page && Type == other.Type && PlaceholderHandling == other.PlaceholderHandling && ArrayComparison.SimilarItems(MatcherConfigs, other.MatcherConfigs, (a, b) => ReferenceEquals(a, null) ? ReferenceEquals(b, null) : (!ReferenceEquals(b, null) && a.SimilarEnoughTo(b)));
         }
 
         public override bool Equals(object obj)
@@ -33,14 +41,14 @@ namespace KeePassRPC.Models.Shared
         {
             unchecked
             {
-                var hashCode = Uuid.GetHashCode();
+                var hashCode = Uuid != null ? Uuid.GetHashCode() : 0;
                 hashCode = (hashCode * 397) ^ (Name != null ? Name.GetHashCode() : 0);
                 hashCode = (hashCode * 397) ^ (ValuePath != null ? ValuePath.GetHashCode() : 0);
                 hashCode = (hashCode * 397) ^ (Value != null ? Value.GetHashCode() : 0);
                 hashCode = (hashCode * 397) ^ Page;
                 hashCode = (hashCode * 397) ^ (int)Type;
                 hashCode = (hashCode * 397) ^ PlaceholderHandling.GetHashCode();
-                hashCode = (hashCode * 397) ^ (MatcherConfigs != null ? MatcherConfigs.GetHashCode() : 0);
+                hashCode = (hashCode * 397) ^ (MatcherConfigs != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(MatcherConfigs) : 0);
                 return hashCode;
             }
         }

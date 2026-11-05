@@ -1,14 +1,16 @@
+using System.Collections;
+
 namespace KeePassRPC.Models.Shared
 {
     public class ResolvedField : Field
     {
         public string ResolvedValue;
-        
+
         public bool Equals(ResolvedField other)
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;
-            return ResolvedValue == other.ResolvedValue && Uuid.Equals(other.Uuid) && Name == other.Name && ValuePath == other.ValuePath && Value == other.Value && Page == other.Page && Type == other.Type && PlaceholderHandling == other.PlaceholderHandling && Equals(MatcherConfigs, other.MatcherConfigs);
+            return ResolvedValue == other.ResolvedValue && string.Equals(Uuid, other.Uuid) && Name == other.Name && ValuePath == other.ValuePath && Value == other.Value && Page == other.Page && Type == other.Type && PlaceholderHandling == other.PlaceholderHandling && StructuralComparisons.StructuralEqualityComparer.Equals(MatcherConfigs, other.MatcherConfigs);
         }
 
         public override bool Equals(object obj)
@@ -23,7 +25,7 @@ namespace KeePassRPC.Models.Shared
         {
             unchecked
             {
-                var hashCode = Uuid.GetHashCode();
+                var hashCode = Uuid != null ? Uuid.GetHashCode() : 0;
                 hashCode = (hashCode * 397) ^ (Name != null ? Name.GetHashCode() : 0);
                 hashCode = (hashCode * 397) ^ (ValuePath != null ? ValuePath.GetHashCode() : 0);
                 hashCode = (hashCode * 397) ^ (ResolvedValue != null ? ResolvedValue.GetHashCode() : 0);
@@ -31,7 +33,7 @@ namespace KeePassRPC.Models.Shared
                 hashCode = (hashCode * 397) ^ Page;
                 hashCode = (hashCode * 397) ^ (int)Type;
                 hashCode = (hashCode * 397) ^ PlaceholderHandling.GetHashCode();
-                hashCode = (hashCode * 397) ^ (MatcherConfigs != null ? MatcherConfigs.GetHashCode() : 0);
+                hashCode = (hashCode * 397) ^ (MatcherConfigs != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(MatcherConfigs) : 0);
                 return hashCode;
             }
         }

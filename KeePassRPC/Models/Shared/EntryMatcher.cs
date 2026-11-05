@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 
 namespace KeePassRPC.Models.Shared
 {
@@ -24,7 +25,15 @@ namespace KeePassRPC.Models.Shared
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;
-            return MatchLogic == other.MatchLogic && Equals(Queries, other.Queries) && Equals(PageTitles, other.PageTitles);
+            return MatchLogic == other.MatchLogic && StructuralComparisons.StructuralEqualityComparer.Equals(Queries, other.Queries) && StructuralComparisons.StructuralEqualityComparer.Equals(PageTitles, other.PageTitles);
+        }
+
+        // Like Equals, but a null array and an empty array are treated as the same.
+        public bool SimilarEnoughTo(EntryMatcher other)
+        {
+            if (ReferenceEquals(null, other)) return false;
+            if (ReferenceEquals(this, other)) return true;
+            return MatchLogic == other.MatchLogic && ArrayComparison.SimilarStrings(Queries, other.Queries) && ArrayComparison.SimilarStrings(PageTitles, other.PageTitles);
         }
 
         public override int GetHashCode()
@@ -32,8 +41,8 @@ namespace KeePassRPC.Models.Shared
             unchecked
             {
                 var hashCode = MatchLogic.GetHashCode();
-                hashCode = (hashCode * 397) ^ (Queries != null ? Queries.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (PageTitles != null ? PageTitles.GetHashCode() : 0);
+                hashCode = (hashCode * 397) ^ (Queries != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(Queries) : 0);
+                hashCode = (hashCode * 397) ^ (PageTitles != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(PageTitles) : 0);
                 return hashCode;
             }
         }

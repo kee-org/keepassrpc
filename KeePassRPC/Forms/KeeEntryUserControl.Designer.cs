@@ -16,6 +16,10 @@ namespace KeePassRPC.Forms
         /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
+            if (disposing && _pwEntryForm != null)
+            {
+                _pwEntryForm.EntrySaving -= _pwEntryForm_EntrySaving;
+            }
             if (disposing && (components != null))
             {
                 components.Dispose();
