@@ -45,6 +45,7 @@
   <ItemGroup>
     <Compile Include="EntryConfigConvert.cs" />
     <Compile Include="EntryConfigEquality.cs" />
+    <Compile Include="Entry2ApplyTests.cs" />
     <Compile Include="EntryConfigRoundtrip.cs" />
     <Compile Include="FieldMatcherEditTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
