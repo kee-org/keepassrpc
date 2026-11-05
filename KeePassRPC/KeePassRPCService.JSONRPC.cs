@@ -15,6 +15,7 @@ using KeePassLib.Cryptography.PasswordGenerator;
 using KeePassLib.Security;
 using KeePassLib.Serialization;
 using KeePassLib.Utility;
+using KeePassRPC.Models;
 using KeePassRPC.Models.DataExchange;
 using KeePassRPC.Models.DataExchange.V2;
 using KeePassRPC.Models.Persistent;
@@ -847,11 +848,12 @@ namespace KeePassRPC
                         EntryConfigv2 conf =
                             pwe.GetKPRPCConfigNormalised(null, ref configErrors, dbConf.DefaultMatchAccuracy);
 
-                        if (conf == null || conf.MatcherConfigs.Any(mc => mc.MatcherType == EntryMatcherType.Hide))
+                        if (conf == null || EntryVisibility.IsHiddenFromKee(conf))
                             continue;
 
-                        var urlMatcher =
-                            conf.MatcherConfigs.FirstOrDefault(mc => mc.MatcherType == EntryMatcherType.Url);
+                        var urlMatcher = conf.MatcherConfigs != null
+                            ? conf.MatcherConfigs.FirstOrDefault(mc => mc != null && mc.MatcherType == EntryMatcherType.Url)
+                            : null;
                         if (urlMatcher == null)
                         {
                             // Ignore entries with no Url matcher type. Shouldn't ever happen but maybe loading a newer
@@ -1316,11 +1318,12 @@ namespace KeePassRPC
                         EntryConfigv2 conf =
                             pwe.GetKPRPCConfigNormalised(null, ref configErrors, dbConf.DefaultMatchAccuracy);
 
-                        if (conf == null || conf.MatcherConfigs.Any(mc => mc.MatcherType == EntryMatcherType.Hide))
+                        if (conf == null || EntryVisibility.IsHiddenFromKee(conf))
                             continue;
 
-                        var urlMatcher =
-                            conf.MatcherConfigs.FirstOrDefault(mc => mc.MatcherType == EntryMatcherType.Url);
+                        var urlMatcher = conf.MatcherConfigs != null
+                            ? conf.MatcherConfigs.FirstOrDefault(mc => mc != null && mc.MatcherType == EntryMatcherType.Url)
+                            : null;
                         if (urlMatcher == null)
                         {
                             // Ignore entries with no Url matcher type. Shouldn't ever happen but maybe loading a newer DB
