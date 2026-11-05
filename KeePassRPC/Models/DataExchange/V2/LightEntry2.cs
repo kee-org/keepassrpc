@@ -10,6 +10,12 @@ namespace KeePassRPC.Models.DataExchange.V2
         public Icon Icon;
         public string[] AuthenticationMethods;
 
+        /// <summary>
+        /// When the entry expires, as an ISO 8601 UTC string (e.g. 2026-12-31T23:59:59Z).
+        /// Null if the entry does not expire. Output only: ignored when a client sends an entry to the server.
+        /// </summary>
+        public string ExpiryTime;
+
         public LightEntry2() { }
 
         public LightEntry2(
@@ -19,7 +25,8 @@ namespace KeePassRPC.Models.DataExchange.V2
             Icon icon,
             string usernameName,
             string usernameValue,
-            string[] authenticationMethods)
+            string[] authenticationMethods,
+            string expiryTime)
         {
             Urls = urls;
             Title = title;
@@ -28,6 +35,7 @@ namespace KeePassRPC.Models.DataExchange.V2
             UsernameName = usernameName;
             UsernameValue = usernameValue;
             AuthenticationMethods = authenticationMethods;
+            ExpiryTime = expiryTime;
         }
     }
 }

@@ -46,6 +46,7 @@
     <Compile Include="EntryConfigConvert.cs" />
     <Compile Include="EntryConfigEquality.cs" />
     <Compile Include="Entry2ApplyTests.cs" />
+    <Compile Include="EntryExpiryTests.cs" />
     <Compile Include="EntryConfigRoundtrip.cs" />
     <Compile Include="EntryVisibilityTests.cs" />
     <Compile Include="FieldMatcherEditTests.cs" />
