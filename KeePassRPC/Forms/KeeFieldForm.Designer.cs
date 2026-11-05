@@ -57,6 +57,10 @@ namespace KeePassRPC.Forms
             this.label9 = new System.Windows.Forms.Label();
             this.label10 = new System.Windows.Forms.Label();
             this.textBox6 = new System.Windows.Forms.TextBox();
+            this.labelLabels = new System.Windows.Forms.Label();
+            this.textBoxLabels = new System.Windows.Forms.TextBox();
+            this.labelAutocomplete = new System.Windows.Forms.Label();
+            this.textBoxAutocomplete = new System.Windows.Forms.TextBox();
             this.groupBox1.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -125,7 +129,7 @@ namespace KeePassRPC.Forms
             // button1
             // 
             this.button1.DialogResult = System.Windows.Forms.DialogResult.OK;
-            this.button1.Location = new System.Drawing.Point(247, 313);
+            this.button1.Location = new System.Drawing.Point(247, 443);
             this.button1.Name = "button1";
             this.button1.Size = new System.Drawing.Size(75, 23);
             this.button1.TabIndex = 12;
@@ -136,7 +140,7 @@ namespace KeePassRPC.Forms
             // button2
             // 
             this.button2.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.button2.Location = new System.Drawing.Point(328, 313);
+            this.button2.Location = new System.Drawing.Point(328, 443);
             this.button2.Name = "button2";
             this.button2.Size = new System.Drawing.Size(75, 23);
             this.button2.TabIndex = 13;
@@ -300,14 +304,58 @@ namespace KeePassRPC.Forms
             this.textBox6.Name = "textBox6";
             this.textBox6.Size = new System.Drawing.Size(197, 20);
             this.textBox6.TabIndex = 7;
-            // 
+            //
+            // labelLabels
+            //
+            this.labelLabels.AutoSize = true;
+            this.labelLabels.Location = new System.Drawing.Point(11, 313);
+            this.labelLabels.Name = "labelLabels";
+            this.labelLabels.Size = new System.Drawing.Size(197, 13);
+            this.labelLabels.TabIndex = 14;
+            this.labelLabels.Text = "Labels (set automatically by Kee)";
+            //
+            // textBoxLabels
+            //
+            this.textBoxLabels.Location = new System.Drawing.Point(11, 329);
+            this.textBoxLabels.Multiline = true;
+            this.textBoxLabels.Name = "textBoxLabels";
+            this.textBoxLabels.ReadOnly = true;
+            this.textBoxLabels.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+            this.textBoxLabels.Size = new System.Drawing.Size(392, 40);
+            this.textBoxLabels.TabIndex = 15;
+            this.textBoxLabels.TabStop = false;
+            //
+            // labelAutocomplete
+            //
+            this.labelAutocomplete.AutoSize = true;
+            this.labelAutocomplete.Location = new System.Drawing.Point(11, 375);
+            this.labelAutocomplete.Name = "labelAutocomplete";
+            this.labelAutocomplete.Size = new System.Drawing.Size(108, 13);
+            this.labelAutocomplete.TabIndex = 16;
+            this.labelAutocomplete.Text = "Autocomplete values";
+            //
+            // textBoxAutocomplete
+            //
+            this.textBoxAutocomplete.Location = new System.Drawing.Point(11, 391);
+            this.textBoxAutocomplete.Multiline = true;
+            this.textBoxAutocomplete.Name = "textBoxAutocomplete";
+            this.textBoxAutocomplete.ReadOnly = true;
+            this.textBoxAutocomplete.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+            this.textBoxAutocomplete.Size = new System.Drawing.Size(392, 40);
+            this.textBoxAutocomplete.TabIndex = 17;
+            this.textBoxAutocomplete.TabStop = false;
+            //
             // KeeFieldForm
-            // 
+            //
             this.AcceptButton = this.button1;
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.button2;
-            this.ClientSize = new System.Drawing.Size(413, 340);
+            this.ClientSize = new System.Drawing.Size(413, 480);
+            this.Controls.Add(this.textBoxAutocomplete);
+            this.Controls.Add(this.labelAutocomplete);
+            this.Controls.Add(this.textBoxLabels);
+            this.Controls.Add(this.labelLabels);
             this.Controls.Add(this.textBox6);
             this.Controls.Add(this.label10);
             this.Controls.Add(this.label9);
@@ -367,5 +415,9 @@ namespace KeePassRPC.Forms
         private Label label9;
         private Label label10;
         private TextBox textBox6;
+        private Label labelLabels;
+        private TextBox textBoxLabels;
+        private Label labelAutocomplete;
+        private TextBox textBoxAutocomplete;
     }
 }

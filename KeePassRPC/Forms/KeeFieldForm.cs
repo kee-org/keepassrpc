@@ -22,26 +22,34 @@ namespace KeePassRPC.Forms
 
         public static KeeFieldForm FromField(Field field)
         {
-            var customFmc = field.MatcherConfigs != null ? field.MatcherConfigs.FirstOrDefault(fmc => fmc != null && (fmc.MatcherType == null || fmc.MatcherType.GetValueOrDefault(FieldMatcherType.Custom) == FieldMatcherType.Custom)) : null;
-            string id = "";
-            string name = "";
-            string htmlType = "";
-            string querySelector = "";
-            if (customFmc != null)
-            {
-                var cmId = customFmc.CustomMatcher != null && customFmc.CustomMatcher.Ids != null ? customFmc.CustomMatcher.Ids.FirstOrDefault() : null;
-                var cmName = customFmc.CustomMatcher != null && customFmc.CustomMatcher.Names != null ? customFmc.CustomMatcher.Names.FirstOrDefault() : null;
-                var cmHtmlType = customFmc.CustomMatcher != null && customFmc.CustomMatcher.Types != null ? customFmc.CustomMatcher.Types.FirstOrDefault() : null;
-                var cmQuerySelector = customFmc.CustomMatcher != null && customFmc.CustomMatcher.Queries != null ? customFmc.CustomMatcher.Queries.FirstOrDefault() : null;
-                if (cmId != null) id = cmId;
-                if (cmName != null) name = cmName;
-                if (cmHtmlType != null) htmlType = cmHtmlType;
-                if (cmQuerySelector != null) querySelector = cmQuerySelector;
-            }
+            string id;
+            string name;
+            string htmlType;
+            string querySelector;
+            FieldMatcherConfig.GetPrimaryValues(field.MatcherConfigs, out id, out name, out htmlType, out querySelector);
 
-            return new KeeFieldForm(name, field.Value, id, field.Type, field.Page,
+            var form = new KeeFieldForm(name, field.Value, id, field.Type, field.Page,
                 field.PlaceholderHandling.GetValueOrDefault(PlaceholderHandling.Default), field.ValuePath, true,
                 htmlType, querySelector);
+
+            // Read-only display of values that Kee sets automatically. Saving the form keeps them (see FieldMatcherConfig.ApplyPrimaryEdit).
+            FieldMatcherConfig primary = FieldMatcherConfig.FindPrimaryCustom(field.MatcherConfigs);
+            FieldMatcher primaryMatcher = primary != null ? primary.CustomMatcher : null;
+            form.SetAutomaticValues(primaryMatcher != null ? primaryMatcher.Labels : null,
+                primaryMatcher != null ? primaryMatcher.AutocompleteValues : null);
+            return form;
+        }
+
+        private void SetAutomaticValues(string[] labels, string[] autocompleteValues)
+        {
+            textBoxLabels.Text = JoinForDisplay(labels);
+            textBoxAutocomplete.Text = JoinForDisplay(autocompleteValues);
+        }
+
+        private static string JoinForDisplay(string[] values)
+        {
+            var items = values != null ? values.Where(v => !string.IsNullOrEmpty(v)).ToArray() : new string[0];
+            return items.Length > 0 ? string.Join(", ", items) : "(none)";
         }
 
         public KeeFieldForm(string name, string value, string id, FieldType type, int page, PlaceholderHandling phh,
@@ -53,6 +61,19 @@ namespace KeePassRPC.Forms
                 Text = "Add a form field";
             else
                 Text = "Edit a form field";
+
+            // The automatic labels and autocomplete values only exist for existing fields
+            labelLabels.Visible = editing;
+            textBoxLabels.Visible = editing;
+            labelAutocomplete.Visible = editing;
+            textBoxAutocomplete.Visible = editing;
+            if (!editing)
+            {
+                // Without the automatic values section, use the original compact layout
+                ClientSize = new System.Drawing.Size(413, 340);
+                button1.Top = 313;
+                button2.Top = 313;
+            }
 
             comboBox1.Text = Utilities.FieldTypeToDisplay(type, true);
             if (valuePath == PwDefs.UserNameField)
