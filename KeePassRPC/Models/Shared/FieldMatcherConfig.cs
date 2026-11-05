@@ -37,6 +37,17 @@ namespace KeePassRPC.Models.Shared
             return MatcherType == other.MatcherType && Equals(CustomMatcher, other.CustomMatcher) && Weight == other.Weight && ActionOnMatch == other.ActionOnMatch;
         }
 
+        // Like Equals, but null and empty arrays inside the custom matcher are treated as the same.
+        public bool SimilarEnoughTo(FieldMatcherConfig other)
+        {
+            if (ReferenceEquals(null, other)) return false;
+            if (ReferenceEquals(this, other)) return true;
+            bool matchersSimilar = ReferenceEquals(CustomMatcher, null)
+                ? ReferenceEquals(other.CustomMatcher, null)
+                : (other.CustomMatcher != null && CustomMatcher.SimilarEnoughTo(other.CustomMatcher));
+            return MatcherType == other.MatcherType && matchersSimilar && Weight == other.Weight && ActionOnMatch == other.ActionOnMatch;
+        }
+
         public override bool Equals(object obj)
         {
             if (ReferenceEquals(null, obj)) return false;

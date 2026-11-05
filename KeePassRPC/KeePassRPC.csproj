@@ -240,6 +240,7 @@
     <Compile Include="Models\IGuidService.cs" />
     <Compile Include="Models\Persistent\EntryConfigv1.cs" />
     <Compile Include="Models\Persistent\EntryConfigv2.cs" />
+    <Compile Include="Models\Shared\ArrayComparison.cs" />
     <Compile Include="Models\Shared\EntryAutomationBehaviour.cs" />
     <Compile Include="Models\Shared\EntryMatcher.cs" />
     <Compile Include="Models\Shared\EntryMatcherConfig.cs" />

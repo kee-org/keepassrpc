@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 
 namespace KeePassRPC.Models.Shared
 {
@@ -20,7 +21,15 @@ namespace KeePassRPC.Models.Shared
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;
-            return MatchLogic == other.MatchLogic && Equals(Ids, other.Ids) && Equals(Names, other.Names) && Equals(Types, other.Types) && Equals(Queries, other.Queries) && Equals(Labels, other.Labels) && Equals(AutocompleteValues, other.AutocompleteValues) && MaxLength == other.MaxLength && MinLength == other.MinLength;
+            return MatchLogic == other.MatchLogic && StructuralComparisons.StructuralEqualityComparer.Equals(Ids, other.Ids) && StructuralComparisons.StructuralEqualityComparer.Equals(Names, other.Names) && StructuralComparisons.StructuralEqualityComparer.Equals(Types, other.Types) && StructuralComparisons.StructuralEqualityComparer.Equals(Queries, other.Queries) && StructuralComparisons.StructuralEqualityComparer.Equals(Labels, other.Labels) && StructuralComparisons.StructuralEqualityComparer.Equals(AutocompleteValues, other.AutocompleteValues) && MaxLength == other.MaxLength && MinLength == other.MinLength;
+        }
+
+        // Like Equals, but a null array and an empty array are treated as the same.
+        public bool SimilarEnoughTo(FieldMatcher other)
+        {
+            if (ReferenceEquals(null, other)) return false;
+            if (ReferenceEquals(this, other)) return true;
+            return MatchLogic == other.MatchLogic && ArrayComparison.SimilarStrings(Ids, other.Ids) && ArrayComparison.SimilarStrings(Names, other.Names) && ArrayComparison.SimilarStrings(Types, other.Types) && ArrayComparison.SimilarStrings(Queries, other.Queries) && ArrayComparison.SimilarStrings(Labels, other.Labels) && ArrayComparison.SimilarStrings(AutocompleteValues, other.AutocompleteValues) && MaxLength == other.MaxLength && MinLength == other.MinLength;
         }
 
         public override bool Equals(object obj)
@@ -36,12 +45,12 @@ namespace KeePassRPC.Models.Shared
             unchecked
             {
                 var hashCode = MatchLogic.GetHashCode();
-                hashCode = (hashCode * 397) ^ (Ids != null ? Ids.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (Names != null ? Names.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (Types != null ? Types.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (Queries != null ? Queries.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (Labels != null ? Labels.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (AutocompleteValues != null ? AutocompleteValues.GetHashCode() : 0);
+                hashCode = (hashCode * 397) ^ (Ids != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(Ids) : 0);
+                hashCode = (hashCode * 397) ^ (Names != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(Names) : 0);
+                hashCode = (hashCode * 397) ^ (Types != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(Types) : 0);
+                hashCode = (hashCode * 397) ^ (Queries != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(Queries) : 0);
+                hashCode = (hashCode * 397) ^ (Labels != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(Labels) : 0);
+                hashCode = (hashCode * 397) ^ (AutocompleteValues != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(AutocompleteValues) : 0);
                 hashCode = (hashCode * 397) ^ MaxLength.GetHashCode();
                 hashCode = (hashCode * 397) ^ MinLength.GetHashCode();
                 return hashCode;

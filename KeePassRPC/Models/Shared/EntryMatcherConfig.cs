@@ -18,6 +18,17 @@ namespace KeePassRPC.Models.Shared
             return MatcherType == other.MatcherType && Equals(CustomMatcher, other.CustomMatcher) && UrlMatchMethod == other.UrlMatchMethod && Weight == other.Weight && ActionOnMatch == other.ActionOnMatch && ActionOnNoMatch == other.ActionOnNoMatch;
         }
 
+        // Like Equals, but null and empty arrays inside the custom matcher are treated as the same.
+        public bool SimilarEnoughTo(EntryMatcherConfig other)
+        {
+            if (ReferenceEquals(null, other)) return false;
+            if (ReferenceEquals(this, other)) return true;
+            bool matchersSimilar = ReferenceEquals(CustomMatcher, null)
+                ? ReferenceEquals(other.CustomMatcher, null)
+                : (other.CustomMatcher != null && CustomMatcher.SimilarEnoughTo(other.CustomMatcher));
+            return MatcherType == other.MatcherType && matchersSimilar && UrlMatchMethod == other.UrlMatchMethod && Weight == other.Weight && ActionOnMatch == other.ActionOnMatch && ActionOnNoMatch == other.ActionOnNoMatch;
+        }
+
         public override bool Equals(object obj)
         {
             if (ReferenceEquals(null, obj)) return false;

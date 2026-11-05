@@ -45,6 +45,27 @@ namespace KeePassRPC.Models.Persistent
             return Version == other.Version && StructuralComparisons.StructuralEqualityComparer.Equals(AltUrls, other.AltUrls) && StructuralComparisons.StructuralEqualityComparer.Equals(BlockedUrls, other.BlockedUrls) && StructuralComparisons.StructuralEqualityComparer.Equals(RegExBlockedUrls, other.RegExBlockedUrls) && StructuralComparisons.StructuralEqualityComparer.Equals(RegExUrls, other.RegExUrls) && HttpRealm == other.HttpRealm && StructuralComparisons.StructuralEqualityComparer.Equals(AuthenticationMethods, other.AuthenticationMethods) && Behaviour == other.Behaviour && StructuralComparisons.StructuralEqualityComparer.Equals(MatcherConfigs, other.MatcherConfigs) && StructuralComparisons.StructuralEqualityComparer.Equals(Fields, other.Fields);
         }
 
+        /// <summary>
+        /// Like Equals, but used only to decide whether this config is effectively the default config
+        /// (so does not need saving). Null and empty arrays are treated as the same, and default Field
+        /// UUIDs are ignored because they are freshly generated for every default config.
+        /// </summary>
+        public bool SimilarEnoughToNotJustifySaving(EntryConfigv2 other)
+        {
+            if (ReferenceEquals(null, other)) return false;
+            if (ReferenceEquals(this, other)) return true;
+            return Version == other.Version
+                && ArrayComparison.SimilarStrings(AltUrls, other.AltUrls)
+                && ArrayComparison.SimilarStrings(BlockedUrls, other.BlockedUrls)
+                && ArrayComparison.SimilarStrings(RegExBlockedUrls, other.RegExBlockedUrls)
+                && ArrayComparison.SimilarStrings(RegExUrls, other.RegExUrls)
+                && HttpRealm == other.HttpRealm
+                && ArrayComparison.SimilarStrings(AuthenticationMethods, other.AuthenticationMethods)
+                && Behaviour == other.Behaviour
+                && ArrayComparison.SimilarItems(MatcherConfigs, other.MatcherConfigs, (a, b) => ReferenceEquals(a, null) ? ReferenceEquals(b, null) : (!ReferenceEquals(b, null) && a.SimilarEnoughTo(b)))
+                && ArrayComparison.SimilarItems(Fields, other.Fields, (a, b) => ReferenceEquals(a, null) ? ReferenceEquals(b, null) : (!ReferenceEquals(b, null) && a.EqualsIgnoringUuid(b)));
+        }
+
         public override bool Equals(object obj)
         {
             if (ReferenceEquals(null, obj)) return false;
@@ -58,15 +79,15 @@ namespace KeePassRPC.Models.Persistent
             unchecked
             {
                 var hashCode = Version;
-                hashCode = (hashCode * 397) ^ (AltUrls != null ? AltUrls.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (BlockedUrls != null ? BlockedUrls.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (RegExBlockedUrls != null ? RegExBlockedUrls.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (RegExUrls != null ? RegExUrls.GetHashCode() : 0);
+                hashCode = (hashCode * 397) ^ (AltUrls != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(AltUrls) : 0);
+                hashCode = (hashCode * 397) ^ (BlockedUrls != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(BlockedUrls) : 0);
+                hashCode = (hashCode * 397) ^ (RegExBlockedUrls != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(RegExBlockedUrls) : 0);
+                hashCode = (hashCode * 397) ^ (RegExUrls != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(RegExUrls) : 0);
                 hashCode = (hashCode * 397) ^ (HttpRealm != null ? HttpRealm.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (AuthenticationMethods != null ? AuthenticationMethods.GetHashCode() : 0);
+                hashCode = (hashCode * 397) ^ (AuthenticationMethods != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(AuthenticationMethods) : 0);
                 hashCode = (hashCode * 397) ^ Behaviour.GetHashCode();
-                hashCode = (hashCode * 397) ^ (MatcherConfigs != null ? MatcherConfigs.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (Fields != null ? Fields.GetHashCode() : 0);
+                hashCode = (hashCode * 397) ^ (MatcherConfigs != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(MatcherConfigs) : 0);
+                hashCode = (hashCode * 397) ^ (Fields != null ? StructuralComparisons.StructuralEqualityComparer.GetHashCode(Fields) : 0);
                 return hashCode;
             }
         }

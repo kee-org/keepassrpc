@@ -26,6 +26,10 @@ namespace KeePassRPC.Forms
         private StringDictionaryEx _cd;
         private EntryConfigv2 _conf;
         private DatabaseConfig _dbConf;
+        private EntryConfigv2 _defaultConf;
+        // Set only at the end of KeeEntryUserControl_Load. Load attaches checkBoxHideFromKee.CheckedChanged
+        // before setting .Checked, and radio buttons fire their handlers during Load, so those handlers
+        // call UpdateKPRPCJSON without any user action. Until Load has finished we must not write anything.
         private bool _calledLoaded = false;
 
         public KeeEntryUserControl(KeePassRPCExt keePassRPCPlugin, PwEntry entry,
@@ -39,6 +43,7 @@ namespace KeePassRPC.Forms
             _cd = customData;
             _dbConf = KeePassRPCPlugin._host.Database.GetKPRPCConfig();
             _conf = entry.GetKPRPCConfigNormalised(strings, _dbConf.DefaultMatchAccuracy);
+            _defaultConf = (new EntryConfigv1(_dbConf.DefaultMatchAccuracy)).ConvertToV2(new GuidService());
             _pwEntryForm.EntrySaving += _pwEntryForm_EntrySaving;
         }
 
@@ -54,24 +59,24 @@ namespace KeePassRPC.Forms
         {
             return !_calledLoaded || _pwEntryForm.EditModeEx == PwEditMode.ViewReadOnlyEntry;
         }
+
         private void UpdateKPRPCJSON(EntryConfigv2 conf)
         {
             if (DontUpdateEntryConfig())
                 return;
 
-            EntryConfigv2 defaultConf = (new EntryConfigv1(KeePassRPCPlugin._host.Database.GetKPRPCConfig().DefaultMatchAccuracy)).ConvertToV2(new GuidService());
-            
-            // if the config is identical to an empty (default) config, only update if a JSON string already exists
-            if (!conf.Equals(defaultConf) || _cd.Exists("KPRPC JSON"))
+            // A config that is effectively the default needs no JSON unless a JSON string already exists
+            if (conf.SimilarEnoughToNotJustifySaving(_defaultConf) && !_cd.Exists("KPRPC JSON") && !_strings.Exists("KPRPC JSON"))
+                return;
+
+            var confStr = JsonConvert.ExportToString(conf);
+            if (string.Equals(confStr, _cd.Get("KPRPC JSON")))
+                return;
+
+            _cd.Set("KPRPC JSON", confStr);
+            if (_strings.Exists("KPRPC JSON"))
             {
-                var confStr = JsonConvert.ExportToString(conf);
-                if (confStr.Equals(_cd.Get("KPRPC JSON")))
-                    return;
-                _cd.Set("KPRPC JSON", confStr);
-                if (_strings.Exists("KPRPC JSON"))
-                {
-                    _strings.Remove("KPRPC JSON");
-                }
+                _strings.Remove("KPRPC JSON");
             }
         }
         
