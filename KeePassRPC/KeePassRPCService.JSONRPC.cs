@@ -1016,7 +1016,8 @@ namespace KeePassRPC
             else
                 _host.MainWindow.BeginInvoke(new dlgSaveDB(saveDB), chosenDb);
 
-            return (Entry2)GetEntry2FromPwEntry(newLogin, MatchAccuracy.Best, true, chosenDb, true);
+            return (Entry2)GetEntry2FromPwEntry(newLogin, MatchAccuracy.Best, true, chosenDb,
+                abortIfHidden: false, urlRequired: true);
         }
 
         /// <summary>
@@ -1065,7 +1066,8 @@ namespace KeePassRPC
 
             MergeEntries(entryToUpdate, newPwEntryData, urlMergeMode, chosenDb);
             _host.MainWindow.BeginInvoke(new dlgSaveDB(saveDB), chosenDb);
-            return (Entry2)GetEntry2FromPwEntry(entryToUpdate, MatchAccuracy.Best, true, chosenDb, true);
+            return (Entry2)GetEntry2FromPwEntry(entryToUpdate, MatchAccuracy.Best, true, chosenDb,
+                abortIfHidden: false, urlRequired: true);
         }
 
         [JsonRpcMethod]
@@ -1232,7 +1234,8 @@ namespace KeePassRPC
                         continue;
 
                     var logins = new Entry2[1];
-                    logins[0] = (Entry2)GetEntry2FromPwEntry(matchedLogin, MatchAccuracy.Best, true, db, true);
+                    logins[0] = (Entry2)GetEntry2FromPwEntry(matchedLogin, MatchAccuracy.Best, true, db,
+                        abortIfHidden: true, urlRequired: true);
                     if (logins[0] != null)
                         return logins;
                 }
@@ -1257,7 +1260,8 @@ namespace KeePassRPC
 
                     foreach (PwEntry pwe in output)
                     {
-                        Entry2 kpe = (Entry2)GetEntry2FromPwEntry(pwe, MatchAccuracy.None, true, db, true);
+                        Entry2 kpe = (Entry2)GetEntry2FromPwEntry(pwe, MatchAccuracy.None, true, db,
+                            abortIfHidden: true, urlRequired: true);
                         if (kpe != null)
                         {
                             allEntries.Add(kpe);
@@ -1408,7 +1412,8 @@ namespace KeePassRPC
 
                         if (entryIsAMatch)
                         {
-                            Entry2 kpe = (Entry2)GetEntry2FromPwEntry(pwe, bestMatchAccuracy, true, db, true);
+                            Entry2 kpe = (Entry2)GetEntry2FromPwEntry(pwe, bestMatchAccuracy, true, db,
+                                abortIfHidden: false, urlRequired: true);
                             if (kpe != null)
                             {
                                 allEntries.Add(kpe);

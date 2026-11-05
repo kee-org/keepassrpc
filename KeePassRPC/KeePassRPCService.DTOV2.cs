@@ -17,12 +17,8 @@ namespace KeePassRPC
     {
         #region Utility functions to convert between KeePassRPC object schema and KeePass schema
 
-        private LightEntry2 GetEntry2FromPwEntry(PwEntry pwe, int matchAccuracy, bool fullDetails, PwDatabase db,
-            bool urlRequired)
-        {
-            return GetEntry2FromPwEntry(pwe, matchAccuracy, fullDetails, db, false, urlRequired);
-        }
-
+        // abortIfHidden: true = return null when the entry carries a Hide matcher (hidden from Kee).
+        // Callers must pass abortIfHidden and urlRequired explicitly.
         private LightEntry2 GetEntry2FromPwEntry(PwEntry pwe, int matchAccuracy, bool fullDetails, PwDatabase db,
             bool abortIfHidden, bool urlRequired)
         {
@@ -46,8 +42,7 @@ namespace KeePassRPC
             }
 
             // Hide always blocks if matcher is even present
-            if (abortIfHidden && conf.MatcherConfigs != null &&
-                conf.MatcherConfigs.Any(mc => mc != null && mc.MatcherType == EntryMatcherType.Hide))
+            if (abortIfHidden && EntryVisibility.IsHiddenFromKee(conf))
                 return null;
 
             if (conf.AltUrls != null)
@@ -289,13 +284,15 @@ namespace KeePassRPC
                         continue;
                     if (fullDetails)
                     {
-                        Entry2 kpe = (Entry2)GetEntry2FromPwEntry(pwe, MatchAccuracy.None, true, pwd, true);
+                        Entry2 kpe = (Entry2)GetEntry2FromPwEntry(pwe, MatchAccuracy.None, true, pwd,
+                            abortIfHidden: true, urlRequired: true);
                         if (kpe != null) // is null if entry is marked as hidden from KPRPC
                             allEntries.Add(kpe);
                     }
                     else
                     {
-                        LightEntry2 kpe = GetEntry2FromPwEntry(pwe, MatchAccuracy.None, false, pwd, true);
+                        LightEntry2 kpe = GetEntry2FromPwEntry(pwe, MatchAccuracy.None, false, pwd,
+                            abortIfHidden: true, urlRequired: true);
                         if (kpe != null) // is null if entry is marked as hidden from KPRPC
                             allLightEntries.Add(kpe);
                     }

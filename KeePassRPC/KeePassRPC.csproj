@@ -240,6 +240,7 @@
     <Compile Include="Models\PlaceholderMergeHelper.cs" />
     <Compile Include="Models\GuidService.cs" />
     <Compile Include="Models\IGuidService.cs" />
+    <Compile Include="Models\EntryVisibility.cs" />
     <Compile Include="Models\Persistent\EntryConfigv1.cs" />
     <Compile Include="Models\Persistent\EntryConfigv2.cs" />
     <Compile Include="Models\Shared\ArrayComparison.cs" />
