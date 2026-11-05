@@ -47,6 +47,7 @@
     <Compile Include="EntryConfigEquality.cs" />
     <Compile Include="Entry2ApplyTests.cs" />
     <Compile Include="EntryConfigRoundtrip.cs" />
+    <Compile Include="EntryVisibilityTests.cs" />
     <Compile Include="FieldMatcherEditTests.cs" />
     <Compile Include="PlaceholderMergeTests.cs" />
     <Compile Include="StandardIconIdTests.cs" />
