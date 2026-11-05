@@ -69,10 +69,18 @@ namespace KeePassRPC.Forms
             textBoxAutocomplete.Visible = editing;
             if (!editing)
             {
-                // Without the automatic values section, use the original compact layout
-                ClientSize = new System.Drawing.Size(413, 340);
-                button1.Top = 313;
-                button2.Top = 313;
+                // Without the automatic values section the form can be shorter.
+                // Derive sizes from the laid out controls so DPI/font scaling is respected.
+                int bottomMargin = ClientSize.Height - button1.Bottom;
+                int gap = labelLabels.Top - groupBox1.Bottom; // 8px at 100% scaling
+                int extra = gap * 5 / 2; // 20px at 100% scaling
+                int buttonTop = groupBox1.Bottom + gap * 2;
+                button1.Top = buttonTop;
+                button2.Top = buttonTop;
+                button1.Left += extra;
+                button2.Left += extra;
+                ClientSize = new System.Drawing.Size(ClientSize.Width + extra,
+                    buttonTop + button1.Height + bottomMargin + extra);
             }
 
             comboBox1.Text = Utilities.FieldTypeToDisplay(type, true);
