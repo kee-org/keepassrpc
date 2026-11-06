@@ -21,7 +21,7 @@ namespace KeePassRPCTest
                 MatcherConfigs = new[] { Matcher(EntryMatcherType.Url), Matcher(EntryMatcherType.Hide) }
             };
 
-            Assert.IsTrue(EntryVisibility.IsHiddenFromKee(conf));
+            Assert.IsTrue(EntryVisibility.IsHiddenFromClient(conf));
         }
 
         [Test]
@@ -32,7 +32,7 @@ namespace KeePassRPCTest
                 MatcherConfigs = new[] { Matcher(EntryMatcherType.Url), Matcher(EntryMatcherType.Custom) }
             };
 
-            Assert.IsFalse(EntryVisibility.IsHiddenFromKee(conf));
+            Assert.IsFalse(EntryVisibility.IsHiddenFromClient(conf));
         }
 
         [Test]
@@ -40,7 +40,7 @@ namespace KeePassRPCTest
         {
             var conf = new EntryConfigv2 { MatcherConfigs = null };
 
-            Assert.IsFalse(EntryVisibility.IsHiddenFromKee(conf));
+            Assert.IsFalse(EntryVisibility.IsHiddenFromClient(conf));
         }
 
         [Test]
@@ -51,7 +51,7 @@ namespace KeePassRPCTest
                 MatcherConfigs = new EntryMatcherConfig[] { null, Matcher(EntryMatcherType.Url), null }
             };
 
-            Assert.IsFalse(EntryVisibility.IsHiddenFromKee(conf));
+            Assert.IsFalse(EntryVisibility.IsHiddenFromClient(conf));
         }
 
         [Test]
@@ -62,13 +62,13 @@ namespace KeePassRPCTest
                 MatcherConfigs = new EntryMatcherConfig[] { null, Matcher(EntryMatcherType.Hide), null }
             };
 
-            Assert.IsTrue(EntryVisibility.IsHiddenFromKee(conf));
+            Assert.IsTrue(EntryVisibility.IsHiddenFromClient(conf));
         }
 
         [Test]
         public void NullConfig_ReturnsFalse()
         {
-            Assert.IsFalse(EntryVisibility.IsHiddenFromKee(null));
+            Assert.IsFalse(EntryVisibility.IsHiddenFromClient(null));
         }
     }
 }

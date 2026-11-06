@@ -42,7 +42,7 @@ namespace KeePassRPC
             }
 
             // Hide always blocks if matcher is even present
-            if (abortIfHidden && EntryVisibility.IsHiddenFromKee(conf))
+            if (abortIfHidden && EntryVisibility.IsHiddenFromClient(conf))
                 return null;
 
             if (conf.AltUrls != null)
