@@ -848,7 +848,7 @@ namespace KeePassRPC
                         EntryConfigv2 conf =
                             pwe.GetKPRPCConfigNormalised(null, ref configErrors, dbConf.DefaultMatchAccuracy);
 
-                        if (conf == null || EntryVisibility.IsHiddenFromKee(conf))
+                        if (conf == null || EntryVisibility.IsHiddenFromClient(conf))
                             continue;
 
                         var urlMatcher = conf.MatcherConfigs != null
@@ -1318,7 +1318,7 @@ namespace KeePassRPC
                         EntryConfigv2 conf =
                             pwe.GetKPRPCConfigNormalised(null, ref configErrors, dbConf.DefaultMatchAccuracy);
 
-                        if (conf == null || EntryVisibility.IsHiddenFromKee(conf))
+                        if (conf == null || EntryVisibility.IsHiddenFromClient(conf))
                             continue;
 
                         var urlMatcher = conf.MatcherConfigs != null

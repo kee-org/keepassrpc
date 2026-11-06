@@ -8,7 +8,7 @@ namespace KeePassRPC.Models
     {
         // An entry is hidden from Kee if its config contains a Hide matcher.
         // Null-tolerant: a null config, a null matcher list or null elements never count as hidden.
-        public static bool IsHiddenFromKee(EntryConfigv2 conf)
+        public static bool IsHiddenFromClient(EntryConfigv2 conf)
         {
             if (conf == null || conf.MatcherConfigs == null)
                 return false;
