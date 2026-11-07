@@ -80,6 +80,13 @@ namespace KeePassRPC
         private Dictionary<string, KeePassRPCClientManager> _RPCClientManagers = new Dictionary<string, KeePassRPCClientManager>(3);
         public volatile bool terminating;
 
+        /// <summary>
+        /// Limits how often new pairing dialogs can be provoked across all
+        /// connections. Created here (not from KeePass config) so it has no
+        /// dependency on the host.
+        /// </summary>
+        internal readonly PairingThrottle PairingThrottle = new PairingThrottle();
+
         private int FindKeePassRPCPort(IPluginHost host)
         {
             bool allowCommandLineOverride = host.CustomConfig.GetBool("KeePassRPC.connection.allowCommandLineOverride", true);

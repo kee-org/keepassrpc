@@ -1,40 +1,40 @@
-﻿using System.Security.Authentication;
+﻿using System;
+using System.Security.Authentication;
+using System.Text.RegularExpressions;
 using KeePassLib.Utility;
 using KeePassRPC.Models.DataExchange;
 
 namespace KeePassRPC
 {
+    // HARNESS STABILITY: the Dart vector harness (tool/kprpc_vectors in the keevault2 repo) reads the
+    // private fields _S and _M of this class by reflection. Do not rename them (or change what they
+    // hold) without updating that harness in the same change.
     internal class SRP
     {
         private BigInteger _N;
         private string _Nstr;
         private BigInteger _g;
-        private string _gHex;
         private BigInteger _k;
         private string _K;
         private BigInteger _x;
         private BigInteger _v;
         private string _s;
+        private BigInteger _S;
         private string _I;
         private BigInteger _B;
         private string _Bstr;
         private BigInteger _b;
+        private string _M;
 
         public BigInteger N { get { return _N; } }
-        public string Nstr { get { return _Nstr; } }
         public BigInteger g { get { return _g; } }
-        public string gHex { get { return _gHex; } }
-        public BigInteger k { get { return _k; } }
-        public string K { get { return _K; } }
-        public BigInteger x { get { return _x; } }
         public BigInteger v { get { return _v; } }
         public string s { get { return _s; } }
         public string I { get { return _I; } }
         public BigInteger B { get { return _B; } }
         public string Bstr { get { return _Bstr; } }
         public BigInteger b { get { return _b; } }
-        private BigInteger S;
-        public string M, M2;
+        public string M2;
 
         private bool _Authenticated;
         public bool Authenticated { get { return _Authenticated; } }
@@ -49,7 +49,7 @@ namespace KeePassRPC
                 {
                     if (Authenticated)
                     {
-                        _K = MemUtil.ByteArrayToHexString(Utils.Hash(S.ToString(16))).ToLower();
+                        _K = MemUtil.ByteArrayToHexString(Utils.Hash(_S.ToString(16))).ToLower();
                         return _K;
                     }
 
@@ -85,11 +85,35 @@ namespace KeePassRPC
             _Bstr = _B.ToString(16);
         }
 
+        // The client's public value A is attacker-controlled text. A legitimate A is g^a mod N so is
+        // never longer than N (128 hex digits); the Dart server refuses anything longer too, so keep the two
+        // in step. Anything that is not plain unsigned hex of at most that length is refused before it reaches
+        // BigInteger, which would otherwise accept a leading '-' (a negative A), trim whitespace, throw
+        // IndexOutOfRangeException for blank input and throw ArithmeticException for long input.
+        // \z rather than $ so that a trailing newline is not tolerated.
+        internal const int MaxAHexLength = 128;
+        private static readonly Regex AHexPattern = new Regex(
+            @"^[0-9a-fA-F]{1," + MaxAHexLength + @"}\z", RegexOptions.CultureInvariant);
+
         // Send salt to the client and store the parameters they sent to us
         internal Error Handshake(string I, string Astr)
         {
             _I = I;
-            return Calculations(Astr, v);
+
+            if (Astr == null || !AHexPattern.IsMatch(Astr))
+                return new Error(ErrorCode.AUTH_INVALID_PARAM);
+
+            try
+            {
+                return Calculations(Astr, v);
+            }
+            catch (ArithmeticException)
+            {
+                // Not reachable while MaxAHexLength is 128: BigInteger has a fixed capacity (70 x 32 bits) and
+                // A * v^u only overflows it for an A of more than about 432 hex digits. Kept as a backstop in
+                // case the limit is ever raised, so that an exception can never escape for a bad A.
+                return new Error(ErrorCode.AUTH_INVALID_PARAM);
+            }
         }
 
         // Calculate S, M, and M2
@@ -116,21 +140,28 @@ namespace KeePassRPC
 
             //S = (Av^u) ^ b
             BigInteger Avu = A * (v.modPow(u, N));
-            S = Avu.modPow(b, N);
+            _S = Avu.modPow(b, N);
 
             // Calculate the auth hash we will expect from the client (M) and the one we will send back in the next step (M2)
             // M = H(A, B, S)
             //M2 = H(A, M, S)
-            string Mstr = A.ToString(16) + B.ToString(16) + S.ToString(16);
-            M = MemUtil.ByteArrayToHexString(Utils.Hash(Mstr));
-            M2 = MemUtil.ByteArrayToHexString(Utils.Hash(A.ToString(16) + M.ToLower() + S.ToString(16)));
+            string Mstr = A.ToString(16) + B.ToString(16) + _S.ToString(16);
+            _M = MemUtil.ByteArrayToHexString(Utils.Hash(Mstr));
+            M2 = MemUtil.ByteArrayToHexString(Utils.Hash(A.ToString(16) + _M.ToLower() + _S.ToString(16)));
             return new Error(ErrorCode.SUCCESS);
         }
 
         // Receive M from the client and verify it
         internal void Authenticate(string Mclient)
         {
-            if (Mclient.ToLower() == M.ToLower())
+            // No expected proof (handshake not done or state discarded) or no
+            // client proof: nothing can be authenticated.
+            if (Mclient == null || _M == null)
+                return;
+
+            // Constant time so that timing does not reveal how many leading
+            // characters of the proof were correct. Hex is case-insensitive.
+            if (Utils.ConstantTimeEqualsIgnoreCase(Mclient, _M))
             {
                 _Authenticated = true;
             }

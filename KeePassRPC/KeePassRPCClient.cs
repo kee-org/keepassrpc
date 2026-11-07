@@ -95,17 +95,41 @@ namespace KeePassRPC
 
         };
 
+        // HARNESS STABILITY: the Dart vector harness (tool/kprpc_vectors in the keevault2 repo) reads and
+        // writes these private members of this class by reflection: _srpPairing, _kcp, _keyContainer and
+        // _clientFeatures (and, in SRP.cs, _S and _M). Do not rename them, or change what they hold,
+        // without updating that harness in the same change.
+
         /// <summary>
         /// The ID of the next signal we'll send to the client
         /// </summary>
         private int _currentCallBackId;
         private bool _authorised;
         private IWebSocketConnection _webSocketConnection;
-        private SRP _srp;
+        private SrpPairing _srpPairing;
+
+        // Shared by all connections; null means no throttling (unit tests)
+        private PairingThrottle _pairingThrottle;
+
+        // One-shot timer that abandons a pairing attempt nobody completed.
+        // Only ever swapped with Interlocked so no lock is needed.
+        private System.Threading.Timer _pairingTimer;
+
+        // The timer fires this long after the pairing timeout so that it can
+        // never run before the pairing's own clock considers it overdue.
+        private static readonly TimeSpan PairingTimerSlack = TimeSpan.FromSeconds(1);
         private KeyChallengeResponse _kcp;
         private int securityLevel;
         private int securityLevelClientMinimum;
+
+        // The username established by the SRP pairing (set by an identify). Only trusted once Authorised.
         private string userName;
+
+        // The username the client claimed in step 1 of the key challenge. Deliberately separate from userName:
+        // that one is chosen freely by anyone who sends an identify (no secret is needed to get that far) so
+        // it must never select which stored key a key challenge is checked against.
+        private string _keyUserName;
+
         private string[] _clientFeatures;
 
         // Read-only username is accessible to anyone but only once the connection has been confirmed
@@ -172,18 +196,22 @@ namespace KeePassRPC
                     // if we're already authorised to communicate but do not have the key yet, we know it's waiting for us in the recently authenticated SRP object
                     if (Authorised)
                     {
-                        _keyContainer = new KeyContainerClass(_srp.Key, DateTime.UtcNow.AddSeconds(KeyExpirySeconds), userName, clientName);
+                        _keyContainer = new KeyContainerClass(_srpPairing.Key, DateTime.UtcNow.AddSeconds(KeyExpirySeconds), userName, clientName);
                     }
                         // otherwise we know that the key is going to be stored according to spec (if not we'll return a null key to trigger a fresh SRP auth process)
                     else
                     {
                         byte[] serialisedKeyContainer = null;
 
+                        // Without a username claimed in step 1 of the key challenge there is no key to look for
+                        if (string.IsNullOrEmpty(_keyUserName))
+                            return null;
+
                         // check security level and find key in appropriate place
                         if (securityLevel == 1)
                         {
                             // read from config file
-                            string serialisedKeyContainerString = KPRPC._host.CustomConfig.GetString("KeePassRPC.Key." + userName, "");
+                            string serialisedKeyContainerString = KPRPC._host.CustomConfig.GetString("KeePassRPC.Key." + _keyUserName, "");
                             if (string.IsNullOrEmpty(serialisedKeyContainerString))
                                 return null;
                             serialisedKeyContainer = Convert.FromBase64String(serialisedKeyContainerString);
@@ -191,7 +219,7 @@ namespace KeePassRPC
                         else if (securityLevel == 2)
                         {
                             // read from encrypted config file
-                            string secret = KPRPC._host.CustomConfig.GetString("KeePassRPC.Key." + userName, "");
+                            string secret = KPRPC._host.CustomConfig.GetString("KeePassRPC.Key." + _keyUserName, "");
                             if (string.IsNullOrEmpty(secret))
                                 return null;
                             try
@@ -251,7 +279,7 @@ See https://forum.kee.pm/t/3143/ for more information.",
             {
                 _keyContainer = value;
 
-                KeyContainerClass kc = new KeyContainerClass(_srp.Key, DateTime.UtcNow.AddSeconds(KeyExpirySeconds),
+                KeyContainerClass kc = new KeyContainerClass(_srpPairing.Key, DateTime.UtcNow.AddSeconds(KeyExpirySeconds),
                     userName, clientName);
 
                 XmlSerializer mySerializer = new
@@ -304,13 +332,14 @@ See https://forum.kee.pm/t/3143/ for more information.",
             Authorised = isAuthorised;
 
             //TODO2: Can we lazy load these since some sessions will require only one of these authentication mechanisms?
-            _srp = new SRP();
+            _srpPairing = new SrpPairing();
             Kcp = new KeyChallengeResponse(ProtocolVersion, featuresOffered);
 
             // Load from config, default to medium security if user has not yet requested anything different
             securityLevel = (int)kprpc._host.CustomConfig.GetLong("KeePassRPC.SecurityLevel", 2);
             securityLevelClientMinimum = (int)kprpc._host.CustomConfig.GetLong("KeePassRPC.SecurityLevelClientMinimum", 2);
             KPRPC = kprpc;
+            _pairingThrottle = kprpc.PairingThrottle;
         }
 
         /// <summary>
@@ -494,17 +523,30 @@ See https://forum.kee.pm/t/3143/ for more information.",
                 if (clientSecurityLevel < securityLevelClientMinimum)
                 {
                     data2client.error = new Error(ErrorCode.AUTH_CLIENT_SECURITY_LEVEL_TOO_LOW, new[] { securityLevelClientMinimum.ToString() });
-                    /* TODO1.3: need to disconnect/delete/reset this connection once we've decided we are not interested in letting the client connect. Maybe 
-                     * tie in to finding a way to abort if user clicks a "cancel" button on the auth form.
-                     */
+                    // The reply must go out before the socket is closed
                     WebSocketConnection.Send(JsonConvert.ExportToString(data2client));
+                    AbandonPairing();
                 }
                 else
                 {
                     switch (kprpcm.srp.stage)
                     {
-                        case "identifyToServer": WebSocketConnection.Send(SRPIdentifyToServer(kprpcm)); break;
-                        case "proofToServer": WebSocketConnection.Send(SRPProofToServer(kprpcm)); break;
+                        case "identifyToServer":
+                            bool rejectIdentify;
+                            string identifyReply = SRPIdentifyToServer(kprpcm, out rejectIdentify);
+                            // As below: the reply must go out before the socket is closed
+                            WebSocketConnection.Send(identifyReply);
+                            if (rejectIdentify)
+                                AbandonPairing();
+                            break;
+                        case "proofToServer":
+                            bool disconnect;
+                            string proofReply = SRPProofToServer(kprpcm, out disconnect);
+                            // The reply must go out before the socket is closed or the client would never see the failure
+                            WebSocketConnection.Send(proofReply);
+                            if (disconnect)
+                                AbandonPairing();
+                            break;
                         default: return;
                     }
                 }
@@ -515,37 +557,44 @@ See https://forum.kee.pm/t/3143/ for more information.",
                 data2client.protocol = "setup";
                 data2client.version = ProtocolVersion;
 
+                if (kprpcm.key == null)
+                {
+                    data2client.error = new Error(ErrorCode.INVALID_MESSAGE, new[] { "Setup message has neither srp nor key parameters" });
+                    WebSocketConnection.Send(JsonConvert.ExportToString(data2client));
+                    return;
+                }
+
                 int clientSecurityLevel = kprpcm.key.securityLevel;
 
                 if (clientSecurityLevel < securityLevelClientMinimum)
                 {
                     data2client.error = new Error(ErrorCode.AUTH_CLIENT_SECURITY_LEVEL_TOO_LOW, new[] { securityLevelClientMinimum.ToString() });
-                    /* TODO1.3: need to disconnect/delete/reset this connection once we've decided we are not interested in letting the client connect. Maybe 
-                     * tie in to finding a way to abort if user clicks a "cancel" button on the auth form.
-                     */
+                    // The reply must go out before the socket is closed
                     WebSocketConnection.Send(JsonConvert.ExportToString(data2client));
+                    AbandonPairing();
                 }
                 else
                 {
                     if (!string.IsNullOrEmpty(kprpcm.key.username))
                     {
-                        // confirm username
-                        userName = kprpcm.key.username;
+                        // Step 1: confirm username. Any challenge from an earlier step 1 dies here so that only
+                        // the one issued below, for this username, can ever be answered.
+                        Kcp.ClearChallenge();
+                        SetKeyUserName(kprpcm.key.username);
                         KeyContainerClass kc = KeyContainer;
 
                         if (kc == null)
                         {
-                            userName = null;
+                            SetKeyUserName(null);
                             data2client.error = new Error(ErrorCode.AUTH_FAILED, new[] { "Stored key not found - Caused by changed Firefox profile or KeePass instance; changed OS user credentials; or KeePass config file may be corrupt" });
-                            /* TODO1.3: need to disconnect/delete/reset this connection once we've decided we are not interested in letting the client connect. Maybe 
-                             * tie in to finding a way to abort if user clicks a "cancel" button on the auth form.
-                             */
+                            // The reply must go out before the socket is closed
                             WebSocketConnection.Send(JsonConvert.ExportToString(data2client));
+                            AbandonPairing();
                             return;
                         } 
-                        if (kc.Username != userName)
+                        if (kc.Username != _keyUserName)
                         {
-                            userName = null;
+                            SetKeyUserName(null);
                             data2client.error = new Error(ErrorCode.AUTH_FAILED, new[] { "Username mismatch - KeePass config file is probably corrupt" });
                             /* TODO1.3: need to disconnect/delete/reset this connection once we've decided we are not interested in letting the client connect. Maybe 
                              * tie in to finding a way to abort if user clicks a "cancel" button on the auth form.
@@ -555,7 +604,7 @@ See https://forum.kee.pm/t/3143/ for more information.",
                         }
                         if (kc.AuthExpires < DateTime.UtcNow)
                         {
-                            userName = null;
+                            SetKeyUserName(null);
                             data2client.error = new Error(ErrorCode.AUTH_EXPIRED);
                             /* TODO1.3: need to disconnect/delete/reset this connection once we've decided we are not interested in letting the client connect. Maybe 
                              * tie in to finding a way to abort if user clicks a "cancel" button on the auth form.
@@ -564,17 +613,22 @@ See https://forum.kee.pm/t/3143/ for more information.",
                             return;
                         }
 
-                        WebSocketConnection.Send(Kcp.KeyChallengeResponse1(userName, securityLevel));
+                        WebSocketConnection.Send(Kcp.KeyChallengeResponse1(_keyUserName, securityLevel));
                     }
                     else if (!string.IsNullOrEmpty(kprpcm.key.cc) && !string.IsNullOrEmpty(kprpcm.key.cr))
                     {
+                        // Step 2: only meaningful as the answer to a challenge issued by step 1 on this connection
+                        // (the key is not even looked up otherwise). The challenge is consumed by this call, pass or fail.
+                        KeyContainerClass kc = Kcp.ChallengeIssued ? KeyContainer : null;
                         bool authorised = false;
-                        WebSocketConnection.Send(Kcp.KeyChallengeResponse2(kprpcm.key.cc, kprpcm.key.cr, KeyContainer, securityLevel, out authorised));
+                        WebSocketConnection.Send(Kcp.KeyChallengeResponse2(kprpcm.key.cc, kprpcm.key.cr, kc, securityLevel, out authorised));
                         Authorised = authorised;
                         if (authorised)
                         {
+                            // The username was confirmed against the stored key in step 1; UserName reports it from now on
+                            userName = _keyUserName;
                             // We assume the user has manually verified the client name as part of the initial SRP setup so it's fairly safe to use it to determine the type of client connection to which we want to promote our null connection
-                            KPRPC.PromoteGeneralRPCClient(this, KeyContainer.ClientName);
+                            KPRPC.PromoteGeneralRPCClient(this, kc.ClientName);
                         }
                     }
                 }
@@ -582,10 +636,21 @@ See https://forum.kee.pm/t/3143/ for more information.",
 
   	    }
 
-        private string SRPIdentifyToServer (KPRPCMessage srpem)
+        /// <summary>
+        /// Record the username a client claimed in step 1 of the key challenge. The cached key container belongs to
+        /// the username it was loaded for so it is dropped if the client now claims a different one.
+        /// </summary>
+        private void SetKeyUserName(string name)
+        {
+            if (_keyUserName != null && !string.Equals(_keyUserName, name, StringComparison.Ordinal))
+                _keyContainer = null;
+            _keyUserName = name;
+        }
+
+        private string SRPIdentifyToServer (KPRPCMessage srpem, out bool disconnect)
         {
             SRPParams srp = srpem.srp;
-            Error error;
+            disconnect = false;
             KPRPCMessage data2client = new KPRPCMessage();
             data2client.protocol = "setup";
             data2client.srp = new SRPParams();
@@ -593,88 +658,120 @@ See https://forum.kee.pm/t/3143/ for more information.",
             data2client.version = ProtocolVersion;
             data2client.features = featuresOffered;
 
+            // Every identify that carries both an I and an A counts towards the
+            // throttle, whether or not it ends up showing a dialog: ones that
+            // Identify goes on to reject (A % N == 0, u == 0, or an A that is not
+            // sane hex) are counted too. Only identifies missing I or A are not
+            // counted; those are rejected by Identify below at no cost to anyone.
+            TimeSpan retryAfter;
+            if (_pairingThrottle != null
+                && !string.IsNullOrEmpty(srp.I) && !string.IsNullOrEmpty(srp.A)
+                && !_pairingThrottle.TryBeginAttempt(out retryAfter))
+            {
+                // No code, no SRP state, no dialog, no timer: just refuse and hang up
+                data2client.error = new Error(ErrorCode.AUTH_FAILED, new[] { ThrottledMessage(retryAfter) });
+                disconnect = true;
+                return JsonConvert.ExportToString(data2client);
+            }
+
             // Generate a new random password
             // SRP isn't very susceptible to brute force attacks but we get 32 bits worth of randomness just in case
             byte[] password = Utils.GetRandomBytes(4);
             string plainTextPassword = Utils.GetTypeablePassword(password);
 
-            // caclulate the hash of our randomly generated password
-            _srp.CalculatePasswordHash(plainTextPassword);
+            Error error = _srpPairing.Identify(srp.I, srp.A, plainTextPassword);
 
+            if (error != null)
+            {
+                data2client.error = error;
 
-            if (string.IsNullOrEmpty(srp.I))
-            {
-                data2client.error = new Error(ErrorCode.AUTH_MISSING_PARAM, new[] { "I" });
-            }
-            else if (string.IsNullOrEmpty(srp.A))
-            {
-                data2client.error = new Error(ErrorCode.AUTH_MISSING_PARAM, new[] { "A" });
+                // Identify has discarded the state of any earlier handshake on this connection (its code is
+                // dead) so its dialog and timeout have nothing left to do. Do not leave the user looking at a
+                // code that can no longer work. The socket stays open: the client may identify again.
+                StopPairingTimer();
+                QueueCloseAuthDialog();
             }
             else
             {
+                // store the username and client name for future reference
+                userName = _srpPairing.UserName;
+                clientName = srpem.clientDisplayName;
 
-                // Init relevant SRP protocol variables
-                _srp.Setup();
+                data2client.srp.s = _srpPairing.Salt;
+                data2client.srp.B = _srpPairing.ServerPublicKey;
 
-                // Begin the SRP handshake
-                error = _srp.Handshake(srp.I, srp.A);
+                data2client.srp.securityLevel = securityLevel;
 
-                if (error.code > 0)
-                    data2client.error = error;
-                else
-                {
-                    // store the username and client name for future reference
-                    userName = _srp.I;
-                    clientName = srpem.clientDisplayName;
+                //pass the params through to the main kprpcext thread via begininvoke - that function will then create and show the form as a modal dialog
+                string secLevel = "low";
+                if (srp.securityLevel == 2)
+                    secLevel = "medium";
+                else if (srp.securityLevel == 3)
+                    secLevel = "high";
+                KPRPC.InvokeMainThread (new ShowAuthDialogDelegate(ShowAuthDialog), secLevel, srpem.clientDisplayName, srpem.clientDisplayDescription, plainTextPassword);
 
-                    data2client.srp.s = _srp.s;
-                    data2client.srp.B = _srp.Bstr;
-
-                    data2client.srp.securityLevel = securityLevel;
-
-                    //pass the params through to the main kprpcext thread via begininvoke - that function will then create and show the form as a modal dialog
-                    string secLevel = "low";
-                    if (srp.securityLevel == 2)
-                        secLevel = "medium";
-                    else if (srp.securityLevel == 3)
-                        secLevel = "high";
-                    KPRPC.InvokeMainThread (new ShowAuthDialogDelegate(ShowAuthDialog), secLevel, srpem.clientDisplayName, srpem.clientDisplayDescription, plainTextPassword);
-                }
+                StartPairingTimer();
             }
-	    	    
+
             return JsonConvert.ExportToString(data2client);
   	    }
 
+        internal static string ThrottledMessage(TimeSpan retryAfter)
+        {
+            int seconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
+            if (seconds < 1) seconds = 1;
+            return "Too many unsuccessful pairing attempts. Try again in " + seconds + " seconds.";
+        }
+
         private delegate void ShowAuthDialogDelegate(string securityLevel, string name, string description, string password);
 
-        private delegate void HideAuthDialogDelegate();
+        private delegate void CloseAuthDialogDelegate();
 
 
+        // Both run on the main (UI) thread via KPRPC.InvokeMainThread.
         private void ShowAuthDialog(string securityLevel, string name, string description, string password)
         {
-            if (_authForm != null)
-                _authForm.Hide();
+            // A newer request replaces any earlier dialog on this connection: its code is already dead
+            CloseAuthDialog();
             _authForm = new AuthForm(this, securityLevel, name, description, password);
             _authForm.Show();
         }
 
-        private void HideAuthDialog()
+        /// <summary>
+        /// Close (and so dispose) the pairing dialog once its attempt is over. The dialog's lifetime is
+        /// exactly that of the pairing attempt: nothing is kept around hidden.
+        /// </summary>
+        private void CloseAuthDialog()
         {
-            if (_authForm != null)
-                _authForm.Hide();
+            AuthForm form = _authForm;
+            _authForm = null;
+            if (form != null)
+                form.Dismiss();
+        }
+
+        /// <summary>
+        /// Ask the main thread to close this connection's pairing dialog (if there is one). Does nothing if there is
+        /// no plugin to ask or it is shutting down (the main thread can't be waited on then).
+        /// </summary>
+        private void QueueCloseAuthDialog()
+        {
+            if (KPRPC != null && !KPRPC.terminating)
+                KPRPC.InvokeMainThread(new CloseAuthDialogDelegate(CloseAuthDialog));
         }
 
         public void ShuttingDown()
         {
-            // Hide the auth dialog as long as we're not trying to shut down the main thread at the same time
+            StopPairingTimer();
+
+            // Close the auth dialog as long as we're not trying to shut down the main thread at the same time
             // (and as long as this isn't a v<1.2 connection)
-            if (KPRPC != null && !KPRPC.terminating)
-                KPRPC.InvokeMainThread(new HideAuthDialogDelegate(HideAuthDialog));
+            QueueCloseAuthDialog();
         }
 
-        private string SRPProofToServer(KPRPCMessage srpem)
+        private string SRPProofToServer(KPRPCMessage srpem, out bool disconnect)
         {
             SRPParams srp = srpem.srp;
+            disconnect = false;
 
             KPRPCMessage data2client = new KPRPCMessage();
             data2client.protocol = "setup";
@@ -682,43 +779,141 @@ See https://forum.kee.pm/t/3143/ for more information.",
             data2client.srp.stage = "proofToClient";
             data2client.version = ProtocolVersion;
 
-            if (string.IsNullOrEmpty(srp.M))
-            {
-                data2client.error = new Error(ErrorCode.AUTH_MISSING_PARAM, new[] { "M" });
-            }
+            SrpProofResult proof = _srpPairing.VerifyProof(srp.M);
+            disconnect = proof.DisconnectRequired;
+
+            // The handshake is over, whatever the outcome (a missing M leaves it live so keep the timer)
+            if (proof.Authenticated || proof.DisconnectRequired)
+                StopPairingTimer();
+
+            if (proof.Error != null)
+                data2client.error = proof.Error;
             else
             {
-                _srp.Authenticate(srp.M);
+                // A genuine pairing: forget earlier failures so the user is never locked out after success
+                if (_pairingThrottle != null)
+                    _pairingThrottle.RecordSuccess();
 
-                if (!_srp.Authenticated)
-                    data2client.error = new Error(ErrorCode.AUTH_FAILED, new[] { "Keys do not match" });
-                else
-                {
-                    data2client.srp.M2 = _srp.M2;
-                    data2client.srp.securityLevel = securityLevel;
-                    KeyContainer = new KeyContainerClass(_srp.Key,DateTime.UtcNow.AddSeconds(KeyExpirySeconds),userName,clientName);
-                    Authorised = true;
-                    // We assume the user has checked the client name as part of the initial SRP setup so it's fairly safe to use it to determine the type of client connection to which we want to promote our null connection
-                    KPRPC.PromoteGeneralRPCClient(this, clientName);
-                    KPRPC.InvokeMainThread(new HideAuthDialogDelegate(HideAuthDialog));
+                data2client.srp.M2 = proof.M2;
+                data2client.srp.securityLevel = securityLevel;
+                KeyContainer = new KeyContainerClass(_srpPairing.Key,DateTime.UtcNow.AddSeconds(KeyExpirySeconds),userName,clientName);
+                Authorised = true;
+                // We assume the user has checked the client name as part of the initial SRP setup so it's fairly safe to use it to determine the type of client connection to which we want to promote our null connection
+                KPRPC.PromoteGeneralRPCClient(this, clientName);
+                KPRPC.InvokeMainThread(new CloseAuthDialogDelegate(CloseAuthDialog));
 
-                    // If we've never shown the user the welcome screen and have never
-                    // known a Kee add-on from the previous KPRPC protocol, show it now
-                    bool welcomeDisplayed = KPRPC._host.CustomConfig.GetBool("KeePassRPC.KeeFoxWelcomeDisplayed",false);
-                    if (!welcomeDisplayed
-                        && string.IsNullOrEmpty(KPRPC._host.CustomConfig.GetString("KeePassRPC.knownClients.KeeFox Firefox add-on")))
-                        KPRPC.InvokeMainThread(new KeePassRPCExt.WelcomeKeeUserDelegate(KPRPC.WelcomeKeeUser));
-                    if (!welcomeDisplayed)
-                        KPRPC._host.CustomConfig.SetBool("KeePassRPC.KeeFoxWelcomeDisplayed",true);
-                }
+                // If we've never shown the user the welcome screen and have never
+                // known a Kee add-on from the previous KPRPC protocol, show it now
+                bool welcomeDisplayed = KPRPC._host.CustomConfig.GetBool("KeePassRPC.KeeFoxWelcomeDisplayed",false);
+                if (!welcomeDisplayed
+                    && string.IsNullOrEmpty(KPRPC._host.CustomConfig.GetString("KeePassRPC.knownClients.KeeFox Firefox add-on")))
+                    KPRPC.InvokeMainThread(new KeePassRPCExt.WelcomeKeeUserDelegate(KPRPC.WelcomeKeeUser));
+                if (!welcomeDisplayed)
+                    KPRPC._host.CustomConfig.SetBool("KeePassRPC.KeeFoxWelcomeDisplayed",true);
             }
 
             return JsonConvert.ExportToString(data2client);
   	    }
 
-        private void KPRPCReceiveJSONRPC(JSONRPCContainer jsonrpcEncrypted, KeePassRPCService service)
+        /// <summary>
+        /// Give up on a pairing attempt: close the auth dialog and close the socket.
+        /// Callers must have already sent any reply they want the client to see
+        /// because nothing can be sent after this.
+        /// </summary>
+        private void AbandonPairing()
         {
+            StopPairingTimer();
+            QueueCloseAuthDialog();
+            WebSocketConnection.Close();
+        }
+
+        private void StartPairingTimer()
+        {
+            System.Threading.Timer timer = new System.Threading.Timer(delegate { OnPairingTimeout(); }, null,
+                _srpPairing.PairingTimeout + PairingTimerSlack, System.Threading.Timeout.InfiniteTimeSpan);
+            System.Threading.Timer old = Interlocked.Exchange(ref _pairingTimer, timer);
+            if (old != null)
+                old.Dispose();
+        }
+
+        private void StopPairingTimer()
+        {
+            System.Threading.Timer old = Interlocked.Exchange(ref _pairingTimer, null);
+            if (old != null)
+                old.Dispose();
+        }
+
+        /// <summary>
+        /// Called by the pairing timer (on a thread pool thread). If the pairing
+        /// attempt has overrun its time limit, tell the client and give up on it.
+        /// Does nothing for connections that are authorised or whose pairing has
+        /// already finished (e.g. a stale timer from a superseded identify).
+        /// </summary>
+        internal void OnPairingTimeout()
+        {
+            if (Authorised || _srpPairing == null || !_srpPairing.ExpireIfOverdue())
+                return;
+
+            try
+            {
+                KPRPCMessage data2client = new KPRPCMessage();
+                data2client.protocol = "setup";
+                data2client.srp = new SRPParams();
+                data2client.srp.stage = "proofToClient";
+                data2client.version = ProtocolVersion;
+                data2client.error = new Error(ErrorCode.AUTH_EXPIRED);
+                WebSocketConnection.Send(JsonConvert.ExportToString(data2client));
+            }
+            catch (Exception)
+            {
+                // Best effort: the client may already have gone
+            }
+
+            try
+            {
+                AbandonPairing();
+            }
+            catch (Exception)
+            {
+                // Closing an already closed socket may throw
+            }
+        }
+
+        private void Log(string message)
+        {
+            if (KPRPC != null && KPRPC.logger != null)
+                KPRPC.logger.WriteLine(message);
+        }
+
+        private void KPRPCReceiveJSONRPC(JSONRPCContainer jsonrpcEncrypted, Jayrock.Services.IService service)
+        {
+            // Nothing is decrypted or dispatched until the connection has been authorised, whatever key might
+            // be on hand (the key lookup is driven by client-supplied names). AUTH_FAILED rather than
+            // AUTH_RESTART: the latter makes the client discard its stored key, which is not the case here.
+            if (!Authorised)
+            {
+                KPRPCMessage notAuthorised = new KPRPCMessage();
+                notAuthorised.protocol = "error";
+                notAuthorised.version = ProtocolVersion;
+                notAuthorised.error = new Error(ErrorCode.AUTH_FAILED, new[] { "Not authorised" });
+                WebSocketConnection.Send(JsonConvert.ExportToString(notAuthorised));
+                return;
+            }
+
+            // An absent, undecryptable or forged message gets no reply (and must never reach the JSON parser)
+            if (jsonrpcEncrypted == null)
+            {
+                Log("Dropped a jsonrpc message that had no jsonrpc member");
+                return;
+            }
+
             string jsonrpc = Decrypt(jsonrpcEncrypted);
+            if (jsonrpc == null)
+            {
+                Log("Dropped a jsonrpc message that could not be decrypted");
+                return;
+            }
+
             StringBuilder sb = new StringBuilder();
             string output;
 
@@ -729,11 +924,27 @@ See https://forum.kee.pm/t/3143/ for more information.",
                 Features = ClientFeatures
             };
             
-            using (StringReader request = new StringReader(jsonrpc))
-            using (StringWriter response = new StringWriter(sb))
+            try
             {
-                dispatcher.Process(request, response, Authorised);
-                output = sb.ToString();
+                using (StringReader request = new StringReader(jsonrpc))
+                using (StringWriter response = new StringWriter(sb))
+                {
+                    dispatcher.Process(request, response, Authorised);
+                    output = sb.ToString();
+                }
+            }
+            catch (NotSupportedException ex)
+            {
+                // Jayrock throws this for a request that has no id (it does not support notifications), e.g. "{}".
+                // It cannot be answered because there is nothing to correlate a reply with: drop it.
+                Log("Dropped a jsonrpc request that was not a call (" + ex.Message + ")");
+                return;
+            }
+            catch (JsonRpcException ex)
+            {
+                // Jayrock throws this for a request with an id but no method name, e.g. {"id":1}: drop it.
+                Log("Dropped a jsonrpc request that was not a call (" + ex.Message + ")");
+                return;
             }
 
             KPRPCMessage data2client = new KPRPCMessage();
@@ -750,7 +961,7 @@ See https://forum.kee.pm/t/3143/ for more information.",
                 data2client.version = ProtocolVersion;
                 data2client.error = new Error(ErrorCode.AUTH_RESTART, new[] { "Encryption error" });
                 Authorised = false;
-                if (KPRPC.logger != null) KPRPC.logger.WriteLine("Encryption error when trying to reply to client message");
+                Log("Encryption error when trying to reply to client message");
             }
             _webSocketConnection.Send(JsonConvert.ExportToString(data2client));
             
@@ -868,12 +1079,15 @@ See https://forum.kee.pm/t/3143/ for more information.",
 
         public string Decrypt(JSONRPCContainer jsonrpcEncrypted)
         {
-            if (string.IsNullOrEmpty(jsonrpcEncrypted.message)
+            if (jsonrpcEncrypted == null
+                || string.IsNullOrEmpty(jsonrpcEncrypted.message)
                 || string.IsNullOrEmpty(jsonrpcEncrypted.iv)
                 || string.IsNullOrEmpty(jsonrpcEncrypted.hmac))
                 return null;
 
             KeyContainerClass kc = KeyContainer;
+            if (kc == null)
+                return null;
 
                 byte[] rawKeyBytes;
                 byte[] keyBytes;
@@ -914,12 +1128,25 @@ See https://forum.kee.pm/t/3143/ for more information.",
                     // Calculate the HMAC
                     byte[] ourHmac = sha.ComputeHash(ourHmacSourceBytes);
 
-                    // Check our HMAC against the one supplied by the client
-                    if (Convert.ToBase64String(ourHmac) != jsonrpcEncrypted.hmac)
+                    // Check our HMAC against the one supplied by the client. Decode theirs and compare the bytes
+                    // in constant time: comparing base64 text (and with an early-exit operator) would let a
+                    // forger learn from the response time how much of a guessed MAC was right.
+                    byte[] suppliedHmac;
+                    try
+                    {
+                        suppliedHmac = Convert.FromBase64String(jsonrpcEncrypted.hmac);
+                    }
+                    catch (FormatException)
+                    {
+                        Log("HMAC was not valid base64");
+                        return null;
+                    }
+
+                    if (!Utils.ConstantTimeEquals(ourHmac, suppliedHmac))
                     {
                         //TODO2: If we ever want/need to include some DOS protection we
                         // could use this error condition to throttle requests from badly behaved clients
-                        if (KPRPC.logger != null) KPRPC.logger.WriteLine("HMAC did not match");
+                        Log("HMAC did not match");
                         return null;
                     }
                 }

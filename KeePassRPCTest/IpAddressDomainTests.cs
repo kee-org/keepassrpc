@@ -57,6 +57,23 @@ namespace KeePassRPCTest
             }
         }
 
+        // $ matches before a trailing newline; a host with one is not an IP address
+        [TestCase("192.168.0.1", true)]
+        [TestCase("10.0.0.255", true)]
+        [TestCase("[::1]", true)]
+        [TestCase("192.168.0.1\n", false)]
+        [TestCase("192.168.0.1\r\n", false)]
+        [TestCase("1.2.3", false)]
+        [TestCase("1.2.3.4.5", false)]
+        [TestCase("example.com", false)]
+        public void IsIpAddressHost(string host, bool expected)
+        {
+            System.Reflection.MethodInfo m = typeof(URLSummary).GetMethod("IsIpAddressHost",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(m, "IsIpAddressHost not found");
+            Assert.AreEqual(expected, (bool)m.Invoke(null, new object[] { host }));
+        }
+
         // Domain mode is the default. Each row is: entry URL, page URL, expected accuracy.
         [TestCase("http://192.168.0.1/", "http://10.1.0.1/", ExpectedResult = MatchAccuracyEnum.None)]
         [TestCase("http://192.168.0.1/", "http://192.168.1.1/", ExpectedResult = MatchAccuracyEnum.None)]
