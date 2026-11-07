@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 // General assembly properties
@@ -10,6 +11,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCopyright("Copyright © 2024 Chris Tomlinson")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
+
+// Allow the unit test project to exercise internal types
+[assembly: InternalsVisibleTo("KeePassRPCTest")]
 
 // COM settings
 [assembly: ComVisible(false)]

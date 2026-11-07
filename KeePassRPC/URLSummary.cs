@@ -172,7 +172,8 @@ namespace KeePassRPC
         {
             if (hostnameOnly.StartsWith("[") && hostnameOnly.EndsWith("]"))
                 return true;
-            return Regex.IsMatch(hostnameOnly, @"^[0-9]{1,3}(\.[0-9]{1,3}){3}$");
+            // \z not $, which would also match before a trailing newline
+            return Regex.IsMatch(hostnameOnly, @"^[0-9]{1,3}(\.[0-9]{1,3}){3}\z");
         }
     }
 }

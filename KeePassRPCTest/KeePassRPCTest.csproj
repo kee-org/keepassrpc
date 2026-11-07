@@ -36,7 +36,11 @@
     <Reference Include="nunit.framework, Version=3.6.1.0, Culture=neutral, PublicKeyToken=2638cd05610744eb, processorArchitecture=MSIL">
       <HintPath>..\packages\NUnit.3.6.1\lib\net45\nunit.framework.dll</HintPath>
     </Reference>
+    <Reference Include="Fleck2">
+      <HintPath>..\KeePassRPC\Fleck2.dll</HintPath>
+    </Reference>
     <Reference Include="System" />
+    <Reference Include="System.Windows.Forms" />
     <Reference Include="KeePass">
       <HintPath Condition="'$(OS)' == 'Windows_NT'">$(USERPROFILE)\KeePassDEV\KeePass.exe</HintPath>
       <HintPath Condition="'$(OS)' != 'Windows_NT'">$(home)/keepass-dev/KeePass.exe</HintPath>
@@ -44,6 +48,11 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="AuthFormCloseTests.cs" />
+    <Compile Include="AuthDialogTextTests.cs" />
+    <Compile Include="KeyChallengeTests.cs" />
+    <Compile Include="TestConnection.cs" />
+    <Compile Include="ConnectionAuthorisationTests.cs" />
+    <Compile Include="SrpAValidationTests.cs" />
     <Compile Include="ConstantTimeCompareTests.cs" />
     <Compile Include="CustomPasswordGeneratorTests.cs" />
     <Compile Include="CustomPasswordProfileTests.cs" />
@@ -56,6 +65,10 @@
     <Compile Include="EntryVisibilityTests.cs" />
     <Compile Include="FieldMatcherEditTests.cs" />
     <Compile Include="PlaceholderMergeTests.cs" />
+    <Compile Include="SrpClientHelper.cs" />
+    <Compile Include="SrpPairingTests.cs" />
+    <Compile Include="PairingThrottleTests.cs" />
+    <Compile Include="PairingTimeoutTests.cs" />
     <Compile Include="StandardIconIdTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="URLMatchTest.cs" />

@@ -123,6 +123,7 @@
     <Compile Include="DatabaseConfig.cs" />
     <Compile Include="DpiFix.cs" />
     <Compile Include="Extensions.cs" />
+    <Compile Include="Forms\AuthDialogText.cs" />
     <Compile Include="Forms\AuthForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -274,6 +275,8 @@
     <Compile Include="RPCClientManagers.cs" />
     <Compile Include="SecureEdit.cs" />
     <Compile Include="SRP.cs" />
+    <Compile Include="SrpPairing.cs" />
+    <Compile Include="PairingThrottle.cs" />
     <Compile Include="URLSummary.cs" />
     <Compile Include="Utils.cs" />
     <Compile Include="DPIScaledToolStripMenuItem.cs">
