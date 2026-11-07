@@ -21,6 +21,7 @@ namespace KeePassRPCTest
         public static void OneTimeSetUp()
         {
             TLDRulesCache.Init(@"C:\temp\publicSuffixDomainCache.txt");
+            URLSummary.ClearCache();
         }
 
         #region Additional test attributes

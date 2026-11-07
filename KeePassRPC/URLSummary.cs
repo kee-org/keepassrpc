@@ -4,12 +4,21 @@ using DomainPublicSuffix;
 
 namespace KeePassRPC
 {
+    // Instances are immutable and may be shared between callers (see FromURL).
     public class URLSummary
     {
-        public string HostnameAndPort;
-        public string HostnameOnly;
-        public string Port;
-        public DomainName Domain;
+        public readonly string HostnameAndPort;
+        public readonly string HostnameOnly;
+        public readonly string Port;
+        public readonly DomainName Domain;
+
+        // Parsing a URL needs a public suffix lookup and a search parses every entry URL against every searched
+        // URL, so results are cached. The cache is only valid for the public suffix list that was loaded when the
+        // result was computed, so ClearCache must be called after every TLDRulesCache.Init or Reset.
+        private const int MaxCacheEntries = 8192;
+        private static readonly object cacheLock = new object();
+        private static readonly Dictionary<string, URLSummary> cache = new Dictionary<string, URLSummary>();
+        private static int cacheGeneration;
 
         private URLSummary(string hostnameAndPort, string hostnameOnly, string port, DomainName domain)
         {
@@ -20,6 +29,63 @@ namespace KeePassRPC
         }
 
         public static URLSummary FromURL(string URL)
+        {
+            // null is never cached; Parse throws for it exactly as it always has
+            if (URL == null)
+                return Parse(URL);
+
+            int generation;
+            lock (cacheLock)
+            {
+                URLSummary cached;
+                if (cache.TryGetValue(URL, out cached))
+                    return cached;
+                generation = cacheGeneration;
+            }
+
+            // Parsing happens outside the lock. Two threads may parse the same URL; both results are equal.
+            URLSummary summary = Parse(URL);
+
+            lock (cacheLock)
+            {
+                // If the suffix list changed while we were parsing, this result may belong to the old one
+                if (generation != cacheGeneration)
+                    return summary;
+                if (cache.Count >= MaxCacheEntries)
+                    cache.Clear();
+                cache[URL] = summary;
+            }
+            return summary;
+        }
+
+        /// <summary>
+        /// Forgets every cached result. Call after TLDRulesCache.Init or Reset, because cached Domain values depend on
+        /// the public suffix list that was loaded when they were computed. This does not reset the library's own
+        /// per-domain cache (DomainCache), which has no clear method: a name it has already resolved keeps its rule
+        /// for the life of the process. The list is loaded once at plugin start, so this only matters for tests.
+        /// </summary>
+        internal static void ClearCache()
+        {
+            lock (cacheLock)
+            {
+                cache.Clear();
+                cacheGeneration++;
+            }
+        }
+
+        /// <summary>Number of results currently cached (for tests).</summary>
+        internal static int CacheCount
+        {
+            get
+            {
+                lock (cacheLock)
+                {
+                    return cache.Count;
+                }
+            }
+        }
+
+        private static URLSummary Parse(string URL)
         {
             if (URL.StartsWith("data:"))
             {
@@ -100,8 +166,6 @@ namespace KeePassRPC
                 portIndex > 0 && portIndex+1 < hostAndPort.Length ? hostAndPort.Substring(portIndex+1) : "", 
                 domain);
         }
-    }
-}
 
         // Bracketed IPv6 (which may embed an IPv4 address, e.g. [::ffff:192.168.0.1]) or dotted-quad IPv4
         private static bool IsIpAddressHost(string hostnameOnly)
@@ -110,3 +174,5 @@ namespace KeePassRPC
                 return true;
             return Regex.IsMatch(hostnameOnly, @"^[0-9]{1,3}(\.[0-9]{1,3}){3}$");
         }
+    }
+}

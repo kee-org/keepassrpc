@@ -19,6 +19,7 @@ namespace KeePassRPCTest
             cacheFile = cacheFile + "publicSuffixDomainCache.txt";
             Console.WriteLine("Cache file: " + cacheFile);
             TLDRulesCache.Init(cacheFile, url);
+            URLSummary.ClearCache();
         }
 
         [Test]
