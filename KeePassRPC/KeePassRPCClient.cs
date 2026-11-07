@@ -66,7 +66,11 @@ namespace KeePassRPC
             "KPRPC_SECURITY_FIX_20200729",
 
             // Can send new DTO format
-            "KPRPC_FEATURE_DTO_V2"
+            "KPRPC_FEATURE_DTO_V2",
+
+            // GeneratePasswordFromProfile generates a password from a client-supplied profile (length, allowed
+            // characters, required character sets and a maximum run of repeated characters)
+            "KPRPC_FEATURE_CUSTOM_PASSWORD_PROFILE"
 
             // in the rare event that we want to check for the absense of a feature
             // we would add a feature flag along the lines of "KPRPC_FEATURE_REMOVED_INCOMPATIBLE_THING_X"

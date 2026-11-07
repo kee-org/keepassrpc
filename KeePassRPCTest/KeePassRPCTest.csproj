@@ -43,6 +43,10 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AuthFormCloseTests.cs" />
+    <Compile Include="ConstantTimeCompareTests.cs" />
+    <Compile Include="CustomPasswordGeneratorTests.cs" />
+    <Compile Include="CustomPasswordProfileTests.cs" />
     <Compile Include="EntryConfigConvert.cs" />
     <Compile Include="EntryConfigEquality.cs" />
     <Compile Include="Entry2ApplyTests.cs" />
