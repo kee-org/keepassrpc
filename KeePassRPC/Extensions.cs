@@ -138,6 +138,13 @@ namespace KeePassRPC
         public static MatchAccuracyMethod GetMatchAccuracyMethod(this PwEntry entry, URLSummary urlsum, DatabaseConfig dbConf)
         {
             var conf = entry.GetKPRPCConfigNormalised(dbConf.DefaultMatchAccuracy);
+            return entry.GetMatchAccuracyMethod(conf, urlsum, dbConf);
+        }
+
+        // conf must be the entry's config as returned by GetKPRPCConfigNormalised(dbConf.DefaultMatchAccuracy).
+        // Loops that search many URLs use this overload so the config is read once per entry rather than once per URL.
+        public static MatchAccuracyMethod GetMatchAccuracyMethod(this PwEntry entry, EntryConfigv2 conf, URLSummary urlsum, DatabaseConfig dbConf)
+        {
             MatchAccuracyMethod overridenMethod;
             if (urlsum.Domain != null && urlsum.Domain.RegistrableDomain != null &&
                 dbConf.MatchedURLAccuracyOverrides.TryGetValue(urlsum.Domain.RegistrableDomain, out overridenMethod))

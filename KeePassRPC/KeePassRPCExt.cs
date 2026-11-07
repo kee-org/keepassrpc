@@ -160,6 +160,7 @@ namespace KeePassRPC
                 TLDRulesCache.Init(host.CustomConfig.GetString(
                     "KeePassRPC.publicSuffixDomainCache.path",
                     GetLocalConfigLocation() + "publicSuffixDomainCache.txt"));
+                URLSummary.ClearCache();
 
                 // The Kee client manager holds objects relating to the web socket connections managed by the Fleck2 library
                 CreateClientManagers();
