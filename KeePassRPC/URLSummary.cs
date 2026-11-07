@@ -1,4 +1,6 @@
-﻿using DomainPublicSuffix;
+﻿using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using DomainPublicSuffix;
 
 namespace KeePassRPC
 {
@@ -85,8 +87,13 @@ namespace KeePassRPC
                     portIndex = -1;
 
                 hostnameOnly = hostAndPort.Substring(0, portIndex > 0 ? portIndex : hostAndPort.Length);
-                DomainName.TryParse(hostnameOnly, out domain);
-                if (domain == null || domain.RegistrableDomain == null) domain = null;
+                // IP addresses have no registrable domain. The suffix library would otherwise treat the last two
+                // labels as one (192.168.0.1 and 10.1.0.1 would both become "0.1"), so they never get a Domain.
+                if (!IsIpAddressHost(hostnameOnly))
+                {
+                    DomainName.TryParse(hostnameOnly, out domain);
+                    if (domain == null || domain.RegistrableDomain == null) domain = null;
+                }
             }
             return new URLSummary(hostAndPort,
                 hostnameOnly,
@@ -95,3 +102,11 @@ namespace KeePassRPC
         }
     }
 }
+
+        // Bracketed IPv6 (which may embed an IPv4 address, e.g. [::ffff:192.168.0.1]) or dotted-quad IPv4
+        private static bool IsIpAddressHost(string hostnameOnly)
+        {
+            if (hostnameOnly.StartsWith("[") && hostnameOnly.EndsWith("]"))
+                return true;
+            return Regex.IsMatch(hostnameOnly, @"^[0-9]{1,3}(\.[0-9]{1,3}){3}$");
+        }
