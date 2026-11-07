@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using Jayrock.Json;
 using Jayrock.Json.Conversion;
+using KeePassLib;
 using KeePassRPC.Models;
 using KeePassRPC.Models.DataExchange.V2;
 using KeePassRPC.Models.Shared;
@@ -210,6 +211,116 @@ namespace KeePassRPCTest
             var json = JsonConvert.ExportToString(new Entry2 { Title = "t", ExpiryTime = "2026-12-31T23:59:58Z" });
             var entry = (Entry2)JsonConvert.Import(typeof(Entry2), json);
             Assert.AreEqual("2026-12-31T23:59:58Z", entry.ExpiryTime);
+        }
+    }
+
+    /// <summary>
+    /// Checks the write side of expiry (AddEntry / UpdateEntry): what each expiryTime value means and how it is applied.
+    /// </summary>
+    [TestFixture]
+    public class EntryExpiryWriteTests
+    {
+        private static readonly DateTime SampleUtc = new DateTime(2026, 12, 31, 23, 59, 58, DateTimeKind.Utc);
+        private static readonly DateTime OldModified = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+
+        private static void ParseIgnoringResult(string value)
+        {
+            DateTime ignored;
+            EntryExpiry.ParseDtoValue(value, out ignored);
+        }
+
+        [Test]
+        public void AbsentValueLeavesExpiryUnchanged()
+        {
+            DateTime utc;
+            Assert.AreEqual(ExpiryChange.Unchanged, EntryExpiry.ParseDtoValue(null, out utc));
+        }
+
+        [Test]
+        public void EmptyValueClearsExpiry()
+        {
+            DateTime utc;
+            Assert.AreEqual(ExpiryChange.Clear, EntryExpiry.ParseDtoValue("", out utc));
+        }
+
+        [Test]
+        public void UtcTimeSetsExpiry()
+        {
+            DateTime utc;
+            Assert.AreEqual(ExpiryChange.Set, EntryExpiry.ParseDtoValue("2026-12-31T23:59:58Z", out utc));
+            Assert.AreEqual(SampleUtc, utc);
+            Assert.AreEqual(DateTimeKind.Utc, utc.Kind);
+        }
+
+        [Test]
+        public void FractionalSecondsAreAccepted()
+        {
+            DateTime utc;
+            Assert.AreEqual(ExpiryChange.Set, EntryExpiry.ParseDtoValue("2026-12-31T23:59:58.250Z", out utc));
+            Assert.AreEqual(SampleUtc.AddMilliseconds(250), utc);
+        }
+
+        [TestCase("2026-12-31")]
+        [TestCase("2026-12-31T23:59:58+01:00")]
+        [TestCase("2026-12-31 23:59:58Z")]
+        [TestCase("tomorrow")]
+        [TestCase("2026-02-30T00:00:00Z")]
+        [TestCase(" ")]
+        public void MalformedValueIsRejected(string value)
+        {
+            Assert.Throws<ArgumentException>(() => ParseIgnoringResult(value));
+        }
+
+        [Test]
+        public void ParsedValueIsWrittenBackIdentically()
+        {
+            DateTime utc;
+            EntryExpiry.ParseDtoValue("2026-12-31T23:59:58Z", out utc);
+            Assert.AreEqual("2026-12-31T23:59:58Z", EntryExpiry.ToDtoValue(true, utc));
+        }
+
+        [Test]
+        public void UnchangedKeepsExistingExpiry()
+        {
+            var pwe = new PwEntry(true, true);
+            pwe.Expires = true;
+            pwe.ExpiryTime = SampleUtc;
+            pwe.LastModificationTime = OldModified;
+
+            EntryExpiry.ApplyToEntry(pwe, ExpiryChange.Unchanged, default(DateTime));
+
+            Assert.IsTrue(pwe.Expires);
+            Assert.AreEqual(SampleUtc, pwe.ExpiryTime);
+            Assert.AreEqual(OldModified, pwe.LastModificationTime);
+        }
+
+        [Test]
+        public void SetMakesEntryExpireAtTheGivenTime()
+        {
+            var pwe = new PwEntry(true, true);
+            pwe.LastModificationTime = OldModified;
+
+            EntryExpiry.ApplyToEntry(pwe, ExpiryChange.Set, SampleUtc);
+
+            Assert.IsTrue(pwe.Expires);
+            Assert.AreEqual(SampleUtc, pwe.ExpiryTime);
+            Assert.AreEqual("2026-12-31T23:59:58Z", EntryExpiry.ToDtoValue(pwe.Expires, pwe.ExpiryTime));
+            Assert.AreNotEqual(OldModified, pwe.LastModificationTime);
+        }
+
+        [Test]
+        public void ClearMakesEntryNeverExpire()
+        {
+            var pwe = new PwEntry(true, true);
+            pwe.Expires = true;
+            pwe.ExpiryTime = SampleUtc;
+            pwe.LastModificationTime = OldModified;
+
+            EntryExpiry.ApplyToEntry(pwe, ExpiryChange.Clear, default(DateTime));
+
+            Assert.IsFalse(pwe.Expires);
+            Assert.IsNull(EntryExpiry.ToDtoValue(pwe.Expires, pwe.ExpiryTime));
+            Assert.AreNotEqual(OldModified, pwe.LastModificationTime);
         }
     }
 }

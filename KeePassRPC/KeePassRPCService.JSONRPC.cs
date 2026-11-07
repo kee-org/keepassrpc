@@ -1011,12 +1011,17 @@ namespace KeePassRPC
                 throw new Exception("Client feature missing: KPRPC_FEATURE_DTO_V2");
             }
 
+            // Validate the expiry before anything is created or saved, so a malformed value has no side effects
+            DateTime newExpiryUtc;
+            ExpiryChange expiryChange = EntryExpiry.ParseDtoValue(entry.ExpiryTime, out newExpiryUtc);
+
             // Make sure there is an active database
             if (!EnsureDBisOpen()) return null;
 
             PwEntry newLogin = new PwEntry(true, true);
 
             setPwEntryFromEntry2(newLogin, entry);
+            EntryExpiry.ApplyToEntry(newLogin, expiryChange, newExpiryUtc);
 
             // find the database
             PwDatabase chosenDb = SelectDatabase(dbFileName);
@@ -1072,6 +1077,10 @@ namespace KeePassRPC
             if (string.IsNullOrEmpty(dbFileName))
                 throw new ArgumentException("dbFileName was not passed to the updateEntry function");
 
+            // Validate the expiry before anything is changed, so a malformed value has no side effects
+            DateTime newExpiryUtc;
+            ExpiryChange expiryChange = EntryExpiry.ParseDtoValue(entry.ExpiryTime, out newExpiryUtc);
+
             // Make sure there is an active database
             if (!EnsureDBisOpen()) return null;
 
@@ -1088,7 +1097,9 @@ namespace KeePassRPC
             if (entryToUpdate == null)
                 throw new Exception("oldLoginUUID could not be resolved to an existing entry.");
 
+            // MergeEntries takes the history backup before changing anything, so the backup keeps the old expiry
             MergeEntries(entryToUpdate, newPwEntryData, urlMergeMode, chosenDb);
+            EntryExpiry.ApplyToEntry(entryToUpdate, expiryChange, newExpiryUtc);
             _host.MainWindow.BeginInvoke(new dlgSaveDB(saveDB), chosenDb);
             return (Entry2)GetEntry2FromPwEntry(entryToUpdate, MatchAccuracy.Best, true, chosenDb,
                 abortIfHidden: false, urlRequired: true);
