@@ -51,6 +51,7 @@
     <Compile Include="EntryConfigEquality.cs" />
     <Compile Include="Entry2ApplyTests.cs" />
     <Compile Include="EntryExpiryTests.cs" />
+    <Compile Include="HibpStatusTests.cs" />
     <Compile Include="EntryConfigRoundtrip.cs" />
     <Compile Include="EntryVisibilityTests.cs" />
     <Compile Include="FieldMatcherEditTests.cs" />

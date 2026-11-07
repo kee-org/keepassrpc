@@ -70,7 +70,15 @@ namespace KeePassRPC
 
             // GeneratePasswordFromProfile generates a password from a client-supplied profile (length, allowed
             // characters, required character sets and a maximum run of repeated characters)
-            "KPRPC_FEATURE_CUSTOM_PASSWORD_PROFILE"
+            "KPRPC_FEATURE_CUSTOM_PASSWORD_PROFILE",
+
+            // v2 entries include expiryTime (when they expire, if they do). AddEntry and UpdateEntry write it:
+            // null leaves an existing expiry unchanged, "" clears it, and an ISO 8601 UTC time sets it.
+            "KPRPC_FEATURE_ENTRY_EXPIRY_WRITE",
+
+            // v2 entries include passwordLeaked and passwordLeakCount, read from the status field written by the
+            // third-party "HIBP Offline Check" KeePass plugin. KeePassRPC does not check passwords itself.
+            "KPRPC_FEATURE_PASSWORD_LEAK_STATUS"
 
             // in the rare event that we want to check for the absense of a feature
             // we would add a feature flag along the lines of "KPRPC_FEATURE_REMOVED_INCOMPATIBLE_THING_X"

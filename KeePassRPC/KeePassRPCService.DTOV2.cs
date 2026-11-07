@@ -101,6 +101,15 @@ namespace KeePassRPC
             Icon icon = _iconConverter.iconToDto(ClientMetadata, pwe.CustomIconUuid, pwe.IconId);
             string expiryTime = EntryExpiry.ToDtoValue(pwe.Expires, pwe.ExpiryTime);
 
+            // Read-only: the HIBP Offline Check plugin's status field is interpreted, never written
+            bool? passwordLeaked;
+            int? passwordLeakCount;
+            HibpStatus.ReadEntry(pwe,
+                _host.CustomConfig.GetString(HibpStatus.ColumnNameConfigKey, HibpStatus.DefaultColumnName),
+                _host.CustomConfig.GetString(HibpStatus.InsecureTextConfigKey, HibpStatus.DefaultPwnedText),
+                _host.CustomConfig.GetString(HibpStatus.SecureTextConfigKey, HibpStatus.DefaultSecureText),
+                out passwordLeaked, out passwordLeakCount);
+
             if (fullDetails)
             {
                 string realm = "";
@@ -114,7 +123,7 @@ namespace KeePassRPC
                         ? conf.MatcherConfigs.Where(m => m != null).ToArray()
                         : null)
                     : null;
-                return new Entry2(
+                var fullEntry = new Entry2(
                     urls.ToArray(), realm,
                     pwe.Strings.ReadSafe(PwDefs.TitleField), temp,
                     conf.Behaviour,
@@ -122,12 +131,18 @@ namespace KeePassRPC
                     GetGroup2FromPwGroup(pwe.ParentGroup), icon,
                     GetDatabase2FromPwDatabase(db, false, true, urlRequired), matchAccuracy, mc,
                     conf.AuthenticationMethods, expiryTime);
+                fullEntry.PasswordLeaked = passwordLeaked;
+                fullEntry.PasswordLeakCount = passwordLeakCount;
+                return fullEntry;
             }
 
-            return new LightEntry2(urls.ToArray(),
+            var lightEntry = new LightEntry2(urls.ToArray(),
                 pwe.Strings.ReadSafe(PwDefs.TitleField),
                 MemUtil.ByteArrayToHexString(pwe.Uuid.UuidBytes),
                 icon, usernameName, usernameValue, conf.AuthenticationMethods, expiryTime);
+            lightEntry.PasswordLeaked = passwordLeaked;
+            lightEntry.PasswordLeakCount = passwordLeakCount;
+            return lightEntry;
         }
 
         private Group2 GetGroup2FromPwGroup(PwGroup pwg)
