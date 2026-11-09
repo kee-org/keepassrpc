@@ -6,7 +6,14 @@ namespace KeePassRPC.JsonRpc
         IJsonRpcRequestLifetimeNotice,
         IJsonRpcClientMetadataProperty
     {
-        private ClientMetadata _clientMetadata;
+        // Request-scoped and per thread: a single service instance is shared by
+        // every client connection, and each request runs from OnStart to OnEnd
+        // on one thread. Storing this in an instance field let concurrent clients
+        // overwrite (or null out) each other's metadata. If service methods ever
+        // become async or hand work to another thread, the metadata must be
+        // captured and passed explicitly instead.
+        [System.ThreadStatic]
+        private static ClientMetadata _clientMetadata;
 
         public ClientMetadata ClientMetadata
         {
