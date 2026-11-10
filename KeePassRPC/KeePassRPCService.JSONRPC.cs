@@ -1087,7 +1087,7 @@ namespace KeePassRPC
             // There are odd bits of the resulting new entry that we don't
             // need but the vast majority is going to be useful
             PwEntry newPwEntryData = new PwEntry(true, true);
-            setPwEntryFromEntry2(newPwEntryData, entry);
+            bool iconSupplied = setPwEntryFromEntry2(newPwEntryData, entry);
 
             // find the database
             PwDatabase chosenDb = SelectDatabase(dbFileName);
@@ -1096,6 +1096,15 @@ namespace KeePassRPC
             PwEntry entryToUpdate = GetRootPwGroup(chosenDb).FindEntry(pwuuid, true);
             if (entryToUpdate == null)
                 throw new Exception("oldLoginUUID could not be resolved to an existing entry.");
+
+            // No usable icon in the request (omitted, empty or undecodable) means "leave the icon alone".
+            // MergeEntries copies the icon from the staging entry unconditionally, so give it the stored
+            // icon to copy. To reset to the default icon a client sends an explicit icon, e.g. { index: "0" }.
+            if (!iconSupplied)
+            {
+                newPwEntryData.IconId = entryToUpdate.IconId;
+                newPwEntryData.CustomIconUuid = entryToUpdate.CustomIconUuid;
+            }
 
             // MergeEntries takes the history backup before changing anything, so the backup keeps the old expiry
             MergeEntries(entryToUpdate, newPwEntryData, urlMergeMode, chosenDb);

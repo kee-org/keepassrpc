@@ -189,7 +189,9 @@ namespace KeePassRPC
             }
         }
 
-        private void setPwEntryFromEntry2(PwEntry pwe, Entry2 entry)
+        /// <returns>true if the entry's icon was set from a usable icon in the DTO; false if the DTO
+        /// had no icon or it could not be decoded (the entry then keeps the default icon)</returns>
+        private bool setPwEntryFromEntry2(PwEntry pwe, Entry2 entry)
         {
             EntryConfigv2 conf =
                 (new EntryConfigv1(_host.Database.GetKPRPCConfig().DefaultMatchAccuracy))
@@ -259,6 +261,7 @@ namespace KeePassRPC
             // just detect that it is the same standard icon as before)
             PwUuid customIconUuid = PwUuid.Zero;
             PwIcon iconId = PwIcon.Key;
+            bool iconApplied = false;
             if (entry.Icon != null
                 && _iconConverter.dtoToIcon(ClientMetadata, entry.Icon, ref customIconUuid, ref iconId))
             {
@@ -266,9 +269,11 @@ namespace KeePassRPC
                     pwe.IconId = iconId;
                 else
                     pwe.CustomIconUuid = customIconUuid;
+                iconApplied = true;
             }
 
             pwe.SetKPRPCConfig(conf);
+            return iconApplied;
         }
 
         #endregion
