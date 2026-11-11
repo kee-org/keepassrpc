@@ -79,10 +79,6 @@
     <CodeAnalysisRuleSet>AllRules.ruleset</CodeAnalysisRuleSet>
     <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'teast|AnyCPU'">
-    <CodeAnalysisRuleSet>AllRules.ruleset</CodeAnalysisRuleSet>
-    <Prefer32Bit>false</Prefer32Bit>
-  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Analyse|AnyCPU'">
     <CodeAnalysisRuleSet>AllRules.ruleset</CodeAnalysisRuleSet>
     <Prefer32Bit>false</Prefer32Bit>
@@ -499,21 +495,21 @@
             
       # delete the PLGX from any previous ReleasePLGX build
       rm -f "${KPPDir}$(ProjectName).plgx"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED; exit 1; fi
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED; exit 1; fi
       echo Release plgx deleted
 
       # copy output DLLs to KeePass plugins directory
       cp "$(ProjectName).dll" "${KPPDir}$(ProjectName).dll"
       cp "$(ProjectName).pdb" "${KPPDir}$(ProjectName).pdb"
       
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED; exit 1; fi
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED; exit 1; fi
             
       cp "Jayrock.dll" "${KPPDir}Jayrock.dll"
       cp "Jayrock.Json.dll" "${KPPDir}Jayrock.Json.dll"
       cp "Fleck2.dll" "${KPPDir}Fleck2.dll"
       cp "DomainPublicSuffix.dll" "${KPPDir}DomainPublicSuffix.dll"
       
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED; exit 1; fi
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED; exit 1; fi
             
       echo Debug DLLs copied to plugins directory
 
@@ -543,62 +539,62 @@
       # create temporary directory
       rm -rf "${KPPTempDir}"
       mkdir "${KPPTempDir}"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - prep temp dir; exit 1; fi
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - prep temp dir; exit 1; fi
       echo Temporary directory created
       
       # copy relevant project files to temporary directory
       # (for simple KeePass plugins you may need to
       # copy only *.cs files and .csproj file)
-      cp "Jayrock.dll" "${KPPTempDir}\Jayrock.dll"
-      cp "Jayrock.Json.dll" "${KPPTempDir}\Jayrock.Json.dll"
-      cp "Fleck2.dll" "${KPPTempDir}\Fleck2.dll"
-      cp "DomainPublicSuffix.dll" "${KPPTempDir}\DomainPublicSuffix.dll"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy DLL deps; exit 1; fi
+      cp "Jayrock.dll" "${KPPTempDir}/Jayrock.dll"
+      cp "Jayrock.Json.dll" "${KPPTempDir}/Jayrock.Json.dll"
+      cp "Fleck2.dll" "${KPPTempDir}/Fleck2.dll"
+      cp "DomainPublicSuffix.dll" "${KPPTempDir}/DomainPublicSuffix.dll"
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy DLL deps; exit 1; fi
             
       cp "$(ProjectDir)"*.cs "${KPPTempDir}"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy source files; exit 1; fi
-      cp "$(ProjectDir)$(ProjectName).csproj" "${KPPTempDir}\$(ProjectName).csproj"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy csproj; exit 1; fi
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy source files; exit 1; fi
+      cp "$(ProjectDir)$(ProjectName).csproj" "${KPPTempDir}/$(ProjectName).csproj"
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy csproj; exit 1; fi
             
-      mkdir "${KPPTempDir}\Forms"
-      cp "$(ProjectDir)Forms\"*.cs "${KPPTempDir}\Forms"
-      cp "$(ProjectDir)Forms\"*.resx "${KPPTempDir}\Forms"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy forms sources; exit 1; fi
+      mkdir "${KPPTempDir}/Forms"
+      cp "$(ProjectDir)Forms/"*.cs "${KPPTempDir}/Forms"
+      cp "$(ProjectDir)Forms/"*.resx "${KPPTempDir}/Forms"
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy forms sources; exit 1; fi
             
-      mkdir "${KPPTempDir}\Models"
-      mkdir "${KPPTempDir}\Models\DataExchange"
-      mkdir "${KPPTempDir}\Models\DataExchange\V2"
-      mkdir "${KPPTempDir}\Models\Persistent"
-      mkdir "${KPPTempDir}\Models\Shared"
-      cp "$(ProjectDir)Models\DataExchange\"*.cs "${KPPTempDir}\Models\DataExchange"
-      cp "$(ProjectDir)Models\DataExchange\V2\"*.cs "${KPPTempDir}\Models\DataExchange\V2"
-      cp "$(ProjectDir)Models\Persistent\"*.cs "${KPPTempDir}\Models\Persistent"
-      cp "$(ProjectDir)Models\Shared\"*.cs "${KPPTempDir}\Models\Shared"
-      cp "$(ProjectDir)Models\"*.cs "${KPPTempDir}\Models"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy Models sources; exit 1; fi
+      mkdir "${KPPTempDir}/Models"
+      mkdir "${KPPTempDir}/Models/DataExchange"
+      mkdir "${KPPTempDir}/Models/DataExchange/V2"
+      mkdir "${KPPTempDir}/Models/Persistent"
+      mkdir "${KPPTempDir}/Models/Shared"
+      cp "$(ProjectDir)Models/DataExchange/"*.cs "${KPPTempDir}/Models/DataExchange"
+      cp "$(ProjectDir)Models/DataExchange/V2/"*.cs "${KPPTempDir}/Models/DataExchange/V2"
+      cp "$(ProjectDir)Models/Persistent/"*.cs "${KPPTempDir}/Models/Persistent"
+      cp "$(ProjectDir)Models/Shared/"*.cs "${KPPTempDir}/Models/Shared"
+      cp "$(ProjectDir)Models/"*.cs "${KPPTempDir}/Models"
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy Models sources; exit 1; fi
             
-      mkdir "${KPPTempDir}\JsonRpc"
-      cp "$(ProjectDir)JsonRpc\"*.cs "${KPPTempDir}\JsonRpc"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy JsonRpc sources; exit 1; fi
+      mkdir "${KPPTempDir}/JsonRpc"
+      cp "$(ProjectDir)JsonRpc/"*.cs "${KPPTempDir}/JsonRpc"
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy JsonRpc sources; exit 1; fi
             
-      mkdir "${KPPTempDir}\Properties"
-      cp "$(ProjectDir)Properties\AssemblyInfo.cs" "${KPPTempDir}\Properties\AssemblyInfo.cs"
-      cp "$(ProjectDir)Properties\Resources.resx" "${KPPTempDir}\Properties\Resources.resx"
-      cp "$(ProjectDir)Properties\Resources.Designer.cs" "${KPPTempDir}\Properties\Resources.Designer.cs"
-      mkdir "${KPPTempDir}\Resources"
-      cp "$(ProjectDir)Resources\"*.png "${KPPTempDir}\Resources"
-      cp "$(ProjectDir)Resources\"*.ico "${KPPTempDir}\Resources"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy properties and resources; exit 1; fi
+      mkdir "${KPPTempDir}/Properties"
+      cp "$(ProjectDir)Properties/AssemblyInfo.cs" "${KPPTempDir}/Properties/AssemblyInfo.cs"
+      cp "$(ProjectDir)Properties/Resources.resx" "${KPPTempDir}/Properties/Resources.resx"
+      cp "$(ProjectDir)Properties/Resources.Designer.cs" "${KPPTempDir}/Properties/Resources.Designer.cs"
+      mkdir "${KPPTempDir}/Resources"
+      cp "$(ProjectDir)Resources/"*.png "${KPPTempDir}/Resources"
+      cp "$(ProjectDir)Resources/"*.ico "${KPPTempDir}/Resources"
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - copy properties and resources; exit 1; fi
             
       echo Files copied to temporary directory
 
       # create the PLGX
-      "${KPDir}KeePass.exe" --plgx-create "${KPPTempDir}" --plgx-prereq-kp:2.48
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - create PLGX; exit 1; fi
+      mono "${KPDir}KeePass.exe" --plgx-create "${KPPTempDir}" --plgx-prereq-kp:2.48
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - create PLGX; exit 1; fi
       echo PLGX created
 
       rm -rf "${KPPTempDir}"
-      if [ $? = 1 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - temp dir tidy up; exit 1; fi
+      if [ $? -ne 0 ]; then echo POSTBUILDSTEP for $(ProjectName) FAILED - temp dir tidy up; exit 1; fi
       echo Temporary directory deleted
             
       echo POSTBUILDSTEP for $(ProjectName) COMPLETED OK</PostBuildEvent>
