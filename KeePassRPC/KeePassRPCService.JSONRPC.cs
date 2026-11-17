@@ -501,10 +501,10 @@ namespace KeePassRPC
 
             PwEntry newLogin = new PwEntry(true, true);
 
-            setPwEntryFromEntry(newLogin, login);
-
             // find the database
             PwDatabase chosenDB = SelectDatabase(dbFileName);
+
+            setPwEntryFromEntry(newLogin, login, chosenDB);
 
             PwGroup parentGroup = GetRootPwGroup(chosenDB); // if in doubt we'll stick it in the root folder
 
@@ -590,13 +590,13 @@ namespace KeePassRPC
             // Make sure there is an active database
             if (!EnsureDBisOpen()) return null;
 
+            // find the database
+            PwDatabase chosenDB = SelectDatabase(dbFileName);
+
             // There are odd bits of the resulting new login that we don't
             // need but the vast majority is going to be useful
             PwEntry newLoginData = new PwEntry(true, true);
-            setPwEntryFromEntry(newLoginData, login);
-
-            // find the database
-            PwDatabase chosenDB = SelectDatabase(dbFileName);
+            setPwEntryFromEntry(newLoginData, login, chosenDB);
 
             PwUuid pwuuid = new PwUuid(MemUtil.HexStringToByteArray(oldLoginUUID));
             PwEntry entryToUpdate = GetRootPwGroup(chosenDB).FindEntry(pwuuid, true);
@@ -1089,11 +1089,11 @@ namespace KeePassRPC
 
             PwEntry newLogin = new PwEntry(true, true);
 
-            setPwEntryFromEntry2(newLogin, entry);
-            EntryExpiry.ApplyToEntry(newLogin, expiryChange, newExpiryUtc);
-
             // find the database
             PwDatabase chosenDb = SelectDatabase(dbFileName);
+
+            setPwEntryFromEntry2(newLogin, entry, chosenDb);
+            EntryExpiry.ApplyToEntry(newLogin, expiryChange, newExpiryUtc);
 
             PwGroup parentGroup = GetRootPwGroup(chosenDb); // if in doubt we'll stick it in the root folder
 
@@ -1153,13 +1153,13 @@ namespace KeePassRPC
             // Make sure there is an active database
             if (!EnsureDBisOpen()) return null;
 
+            // find the database
+            PwDatabase chosenDb = SelectDatabase(dbFileName);
+
             // There are odd bits of the resulting new entry that we don't
             // need but the vast majority is going to be useful
             PwEntry newPwEntryData = new PwEntry(true, true);
-            bool iconSupplied = setPwEntryFromEntry2(newPwEntryData, entry);
-
-            // find the database
-            PwDatabase chosenDb = SelectDatabase(dbFileName);
+            bool iconSupplied = setPwEntryFromEntry2(newPwEntryData, entry, chosenDb);
 
             PwUuid pwuuid = new PwUuid(MemUtil.HexStringToByteArray(oldLoginUuid));
             PwEntry entryToUpdate = GetRootPwGroup(chosenDb).FindEntry(pwuuid, true);
@@ -1239,7 +1239,7 @@ namespace KeePassRPC
                 customIcons.Add(new IconData
                 {
                     Id = ci.Uuid.ToHexString(),
-                    Icon = _iconConverter.iconToBase64(ci.Uuid, PwIcon.Key)
+                    Icon = _iconConverter.iconToBase64(ci.Uuid, PwIcon.Key, IconConverter.IconReferenceMaxSize)
                 });
             }
 

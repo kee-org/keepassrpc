@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -15,6 +16,12 @@ namespace KeePassRPC
 {
     public class IconConverter
     {
+        /// <summary>Largest edge, in pixels, of a custom icon embedded inline in a v1/v2 entry or group DTO.</summary>
+        public const int InlineIconMaxSize = 16;
+
+        /// <summary>Largest edge, in pixels, of a custom icon sent as an icon reference (KPRPC_FEATURE_ICON_REFERENCES).</summary>
+        public const int IconReferenceMaxSize = 64;
+
         private IPluginHost host;
         private KeePassRPCExt KeePassRPCPlugin;
         private string[] _standardIconsBase64;
@@ -92,7 +99,7 @@ namespace KeePassRPC
             }
             return new Icon
             {
-                Base64 = iconToBase64(customIconUUID, iconId)
+                Base64 = iconToBase64(customIconUUID, iconId, InlineIconMaxSize)
             };
         }
 
@@ -103,90 +110,133 @@ namespace KeePassRPC
         /// <param name="customIconUUID"></param>
         /// <param name="iconId"></param>
         /// <returns></returns>
-        public string iconToBase64(PwUuid customIconUUID, PwIcon iconId)
+        public string iconToBase64(PwUuid customIconUUID, PwIcon iconId, int maxImageSize)
         {
             Image icon = null;
-            PwUuid uuid = null;
 
-            string imageData = "";
             if (!ReferenceEquals(customIconUUID, PwUuid.Zero))
             {
-                string cachedBase64 = IconCache<PwUuid>.GetIconEncoding(customIconUUID);
-                if (string.IsNullOrEmpty(cachedBase64))
-                {
-                    object[] delParams = { customIconUUID };
-                    object invokeResult = host.MainWindow.Invoke(
-                        new KeePassRPCExt.GetCustomIconDelegate(
-                            KeePassRPCPlugin.GetCustomIcon), delParams);
-                    if (invokeResult != null)
-                    {
-                        icon = (Image)invokeResult;
-                    }
-
-                    if (icon != null)
-                    {
-                        uuid = customIconUUID;
-                    }
-                }
-                else
-                {
+                // Cached per size: the same custom icon may be sent inline at 16px and as a 64px
+                // reference, so the two encodings must never be handed out for each other.
+                Tuple<PwUuid, int> customKey = Tuple.Create(customIconUUID, maxImageSize);
+                string cachedBase64 = IconCache<Tuple<PwUuid, int>>.GetIconEncoding(customKey);
+                if (!string.IsNullOrEmpty(cachedBase64))
                     return cachedBase64;
+
+                // Inline icons are scaled by KeePass to exactly 16x16, as they always have been. Larger
+                // icons are fetched at their original size and only downscaled if they exceed the cap.
+                int requestedSize = maxImageSize <= InlineIconMaxSize ? maxImageSize : -1;
+                object[] delParams = { customIconUUID, requestedSize };
+                object invokeResult = host.MainWindow.Invoke(
+                    new KeePassRPCExt.GetCustomIconDelegate(
+                        KeePassRPCPlugin.GetCustomIcon), delParams);
+                if (invokeResult != null)
+                {
+                    icon = (Image)invokeResult;
+                }
+
+                if (icon != null)
+                {
+                    // we found an icon but it wasn't in the cache so lets
+                    // calculate its base64 encoding and then add it to the cache
+                    string customImageData = encodePng(icon, maxImageSize);
+                    IconCache<Tuple<PwUuid, int>>.AddIcon(customKey, customImageData);
+                    return customImageData;
                 }
             }
 
             // this happens if we didn't want to or couldn't find a custom icon
-            if (icon == null)
+            int iconIdInt = (int)iconId;
+            PwUuid uuid = new PwUuid(new[]
             {
-                int iconIdInt = (int)iconId;
-                uuid = new PwUuid(new[]
-                {
-                    (byte)(iconIdInt & 0xFF), (byte)(iconIdInt & 0xFF),
-                    (byte)(iconIdInt & 0xFF), (byte)(iconIdInt & 0xFF),
-                    (byte)(iconIdInt >> 8 & 0xFF), (byte)(iconIdInt >> 8 & 0xFF),
-                    (byte)(iconIdInt >> 8 & 0xFF), (byte)(iconIdInt >> 8 & 0xFF),
-                    (byte)(iconIdInt >> 16 & 0xFF), (byte)(iconIdInt >> 16 & 0xFF),
-                    (byte)(iconIdInt >> 16 & 0xFF), (byte)(iconIdInt >> 16 & 0xFF),
-                    (byte)(iconIdInt >> 24 & 0xFF), (byte)(iconIdInt >> 24 & 0xFF),
-                    (byte)(iconIdInt >> 24 & 0xFF), (byte)(iconIdInt >> 24 & 0xFF)
-                });
+                (byte)(iconIdInt & 0xFF), (byte)(iconIdInt & 0xFF),
+                (byte)(iconIdInt & 0xFF), (byte)(iconIdInt & 0xFF),
+                (byte)(iconIdInt >> 8 & 0xFF), (byte)(iconIdInt >> 8 & 0xFF),
+                (byte)(iconIdInt >> 8 & 0xFF), (byte)(iconIdInt >> 8 & 0xFF),
+                (byte)(iconIdInt >> 16 & 0xFF), (byte)(iconIdInt >> 16 & 0xFF),
+                (byte)(iconIdInt >> 16 & 0xFF), (byte)(iconIdInt >> 16 & 0xFF),
+                (byte)(iconIdInt >> 24 & 0xFF), (byte)(iconIdInt >> 24 & 0xFF),
+                (byte)(iconIdInt >> 24 & 0xFF), (byte)(iconIdInt >> 24 & 0xFF)
+            });
 
-                string cachedBase64 = IconCache<PwUuid>.GetIconEncoding(uuid);
-                if (string.IsNullOrEmpty(cachedBase64))
-                {
-                    object[] delParams = { (int)iconId };
-                    object invokeResult = host.MainWindow.Invoke(
-                        new KeePassRPCExt.GetIconDelegate(
-                            KeePassRPCPlugin.GetIcon), delParams);
-                    if (invokeResult != null)
-                    {
-                        icon = (Image)invokeResult;
-                    }
-                }
-                else
-                {
-                    return cachedBase64;
-                }
-            }
+            string cachedStandardBase64 = IconCache<PwUuid>.GetIconEncoding(uuid);
+            if (!string.IsNullOrEmpty(cachedStandardBase64))
+                return cachedStandardBase64;
 
+            object[] standardParams = { (int)iconId };
+            object standardResult = host.MainWindow.Invoke(
+                new KeePassRPCExt.GetIconDelegate(
+                    KeePassRPCPlugin.GetIcon), standardParams);
+            if (standardResult == null)
+                return "";
 
-            if (icon != null)
+            // Standard icons are sent as KeePass supplies them, so no size cap is applied
+            string imageData = encodePng((Image)standardResult, int.MaxValue);
+            IconCache<PwUuid>.AddIcon(uuid, imageData);
+            return imageData;
+        }
+
+        /// <summary>
+        /// PNG-encodes an icon, downscaling it only if either edge exceeds maxImageSize.
+        /// Never disposes the source image: custom icon images are owned and cached by KeePassLib.
+        /// </summary>
+        private static string encodePng(Image icon, int maxImageSize)
+        {
+            Size target = IconTargetSize(icon.Width, icon.Height, maxImageSize);
+
+            using (MemoryStream ms = new MemoryStream())
             {
-                // we found an icon but it wasn't in the cache so lets
-                // calculate its base64 encoding and then add it to the cache
-                using (MemoryStream ms = new MemoryStream())
+                lock (iconSavingLock)
                 {
-                    lock (iconSavingLock)
+                    if (target.Width == icon.Width && target.Height == icon.Height)
                     {
                         icon.Save(ms, ImageFormat.Png);
                     }
-
-                    imageData = Convert.ToBase64String(ms.ToArray());
+                    else
+                    {
+                        using (Image scaled = new Bitmap(icon, target))
+                        {
+                            scaled.Save(ms, ImageFormat.Png);
+                        }
+                    }
                 }
 
-                IconCache<PwUuid>.AddIcon(uuid, imageData);
+                return Convert.ToBase64String(ms.ToArray());
+            }
+        }
+
+        /// <summary>
+        /// The size an icon is encoded at so that neither edge exceeds maxImageSize. Never enlarges.
+        /// Host-free so it can be unit tested.
+        /// </summary>
+        public static Size IconTargetSize(int width, int height, int maxImageSize)
+        {
+            return new Size(Math.Min(maxImageSize, width), Math.Min(maxImageSize, height));
+        }
+
+        /// <summary>
+        /// Finds the open database that holds the custom icon with the given UUID: the active
+        /// database first, then the others. Custom icon UUIDs are globally unique. Host-free so it can be unit tested.
+        /// </summary>
+        /// <returns>the database holding the icon, or null if none holds it</returns>
+        public static PwDatabase FindDatabaseWithCustomIcon(PwDatabase active, IEnumerable<PwDatabase> openDatabases, PwUuid uuid)
+        {
+            if (uuid == null)
+                return null;
+
+            if (active != null && active.GetCustomIconIndex(uuid) >= 0)
+                return active;
+
+            if (openDatabases != null)
+            {
+                foreach (PwDatabase db in openDatabases)
+                {
+                    if (db != null && db.GetCustomIconIndex(uuid) >= 0)
+                        return db;
+                }
             }
 
-            return imageData;
+            return null;
         }
 
         /// <summary>
@@ -197,7 +247,7 @@ namespace KeePassRPC
         /// <param name="iconId">PwIcon of the matched standard icon; ignore if customIconUUID != Zero</param>
         /// <returns>true if the supplied Icon was converted into a customIcon 
         /// or matched with a standard icon.</returns>
-        public bool dtoToIcon(ClientMetadata clientMetadata, Icon icon, ref PwUuid customIconUUID, ref PwIcon iconId)
+        public bool dtoToIcon(ClientMetadata clientMetadata, PwDatabase db, Icon icon, ref PwUuid customIconUUID, ref PwIcon iconId)
         {
             iconId = PwIcon.Key;
             customIconUUID = PwUuid.Zero;
@@ -225,7 +275,7 @@ namespace KeePassRPC
                     // ignore
                 }
             }
-            return base64ToIcon(clientMetadata, icon.Base64, ref customIconUUID, ref iconId);
+            return base64ToIcon(clientMetadata, db, icon.Base64, ref customIconUUID, ref iconId);
         }
 
         /// <summary>
@@ -236,11 +286,14 @@ namespace KeePassRPC
         /// <param name="iconId">PwIcon of the matched standard icon; ignore if customIconUUID != Zero</param>
         /// <returns>true if the supplied imageData was converted into a customIcon 
         /// or matched with a standard icon.</returns>
-        public bool base64ToIcon(ClientMetadata clientMetadata, string imageData, ref PwUuid customIconUUID,
+        public bool base64ToIcon(ClientMetadata clientMetadata, PwDatabase db, string imageData, ref PwUuid customIconUUID,
             ref PwIcon iconId)
         {
             iconId = PwIcon.Key;
             customIconUUID = PwUuid.Zero;
+
+            // New custom icons go into the database the entry is being written to, not the active one
+            PwDatabase targetDb = db ?? host.Database;
 
             for (int i = 0; i < _standardIconsBase64.Length; i++)
             {
@@ -259,8 +312,8 @@ namespace KeePassRPC
             // object we are currently handling.
             var maxImageSize = (clientMetadata != null && clientMetadata.Features != null &&
                                 clientMetadata.Features.Contains("KPRPC_FEATURE_ICON_REFERENCES"))
-                ? 64
-                : 16;
+                ? IconReferenceMaxSize
+                : InlineIconMaxSize;
 
             try
             {
@@ -269,8 +322,7 @@ namespace KeePassRPC
 
                 using (Image img = GfxUtil.LoadImage(Convert.FromBase64String(imageData)))
                     // Should already be a Bitmap but we clone it anyway
-                using (Image imgNew = new Bitmap(img,
-                           new Size(Math.Min(maxImageSize, img.Width), Math.Min(maxImageSize, img.Height))))
+                using (Image imgNew = new Bitmap(img, IconTargetSize(img.Width, img.Height, maxImageSize)))
                 using (MemoryStream ms = new MemoryStream())
                 {
                     // No need to lock here because we've created a new Bitmap 
@@ -279,7 +331,7 @@ namespace KeePassRPC
 
                     byte[] msByteArray = ms.ToArray();
 
-                    foreach (PwCustomIcon item in host.Database.CustomIcons)
+                    foreach (PwCustomIcon item in targetDb.CustomIcons)
                     {
                         // re-use existing custom icon if it's already in the database
                         // (This will probably fail if database is used on 
@@ -287,16 +339,16 @@ namespace KeePassRPC
                         if (MemUtil.ArraysEqual(msByteArray, item.ImageDataPng))
                         {
                             customIconUUID = item.Uuid;
-                            host.Database.UINeedsIconUpdate = true;
+                            targetDb.UINeedsIconUpdate = true;
                             return true;
                         }
                     }
 
                     PwCustomIcon pwci = new PwCustomIcon(new PwUuid(true), msByteArray);
-                    host.Database.CustomIcons.Add(pwci);
+                    targetDb.CustomIcons.Add(pwci);
 
                     customIconUUID = pwci.Uuid;
-                    host.Database.UINeedsIconUpdate = true;
+                    targetDb.UINeedsIconUpdate = true;
                 }
 
                 return true;
