@@ -132,7 +132,7 @@ namespace KeePassRPC
                 }
             }
 
-            string imageData = _iconConverter.iconToBase64(pwe.CustomIconUuid, pwe.IconId);
+            string imageData = _iconConverter.iconToBase64(pwe.CustomIconUuid, pwe.IconId, IconConverter.InlineIconMaxSize);
 
             if (fullDetails)
             {
@@ -204,7 +204,7 @@ namespace KeePassRPC
 
         private Group GetGroupFromPwGroup(PwGroup pwg)
         {
-            string imageData = _iconConverter.iconToBase64(pwg.CustomIconUuid, pwg.IconId);
+            string imageData = _iconConverter.iconToBase64(pwg.CustomIconUuid, pwg.IconId, IconConverter.InlineIconMaxSize);
             return new Group(pwg.Name, MemUtil.ByteArrayToHexString(pwg.Uuid.UuidBytes),
                 imageData, pwg.GetFullPath("/", false));
         }
@@ -238,12 +238,14 @@ namespace KeePassRPC
             }
         }
 
-        private void setPwEntryFromEntry(PwEntry pwe, Entry login)
+        private void setPwEntryFromEntry(PwEntry pwe, Entry login, PwDatabase db)
         {
+            // The entry is written to this database, so its settings and memory protection apply
+            PwDatabase targetDb = db ?? _host.Database;
             IGuidService guidService = new GuidService();
             bool firstPasswordFound = false;
             EntryConfigv2 conf =
-                (new EntryConfigv1(_host.Database.GetKPRPCConfig().DefaultMatchAccuracy))
+                (new EntryConfigv1(targetDb.GetKPRPCConfig().DefaultMatchAccuracy))
                 .ConvertToV2(new GuidService());
             List<Field> fields = new List<Field>();
 
@@ -265,7 +267,7 @@ namespace KeePassRPC
                         MatcherConfigs = new[] { mc }
                     });
                     pwe.Strings.Set(PwDefs.PasswordField,
-                        new ProtectedString(_host.Database.MemoryProtection.ProtectPassword, kpff.Value));
+                        new ProtectedString(targetDb.MemoryProtection.ProtectPassword, kpff.Value));
                     firstPasswordFound = true;
                 }
                 else if (kpff.Type == FormFieldType.FFTusername)
@@ -282,7 +284,7 @@ namespace KeePassRPC
                         MatcherConfigs = new[] { mc }
                     });
                     pwe.Strings.Set(PwDefs.UserNameField,
-                        new ProtectedString(_host.Database.MemoryProtection.ProtectUserName, kpff.Value));
+                        new ProtectedString(targetDb.MemoryProtection.ProtectUserName, kpff.Value));
                 }
                 else
                 {
@@ -323,7 +325,7 @@ namespace KeePassRPC
                         mc.UrlMatchMethod = MatchAccuracyMethod.Hostname;
                     }
 
-                    pwe.Strings.Set("URL", new ProtectedString(_host.Database.MemoryProtection.ProtectUrl, url ?? ""));
+                    pwe.Strings.Set("URL", new ProtectedString(targetDb.MemoryProtection.ProtectUrl, url ?? ""));
                 }
                 else
                     altURLs.Add(url);
@@ -335,7 +337,7 @@ namespace KeePassRPC
 
             // Set some of the string fields
             pwe.Strings.Set(PwDefs.TitleField,
-                new ProtectedString(_host.Database.MemoryProtection.ProtectTitle, login.Title ?? ""));
+                new ProtectedString(targetDb.MemoryProtection.ProtectTitle, login.Title ?? ""));
 
             // update the icon for this entry (in most cases we'll 
             // just detect that it is the same standard icon as before)
@@ -343,7 +345,7 @@ namespace KeePassRPC
             PwIcon iconId = PwIcon.Key;
             if (login.IconImageData != null
                 && login.IconImageData.Length > 0
-                && _iconConverter.base64ToIcon(ClientMetadata, login.IconImageData, ref customIconUUID, ref iconId))
+                && _iconConverter.base64ToIcon(ClientMetadata, targetDb, login.IconImageData, ref customIconUUID, ref iconId))
             {
                 if (ReferenceEquals(customIconUUID, PwUuid.Zero))
                     pwe.IconId = iconId;

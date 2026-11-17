@@ -166,7 +166,7 @@ namespace KeePassRPC
         {
             using (GroupForm gf = new GroupForm())
             {
-                gf.InitEx(pg, false, _host.MainWindow.ClientIcons, _host.Database);
+                gf.InitEx(pg, false, _host.MainWindow.ClientIcons, db ?? _host.Database);
 
                 gf.BringToFront();
                 gf.ShowInTaskbar = true;
@@ -186,7 +186,7 @@ namespace KeePassRPC
         {
             using (PwEntryForm ef = new PwEntryForm())
             {
-                ef.InitEx(pe, PwEditMode.EditExistingEntry, _host.Database, _host.MainWindow.ClientIcons, false, false);
+                ef.InitEx(pe, PwEditMode.EditExistingEntry, db ?? _host.Database, _host.MainWindow.ClientIcons, false, false);
 
                 ef.BringToFront();
                 ef.ShowInTaskbar = true;
@@ -550,16 +550,16 @@ namespace KeePassRPC
                 incomingPassword);
 
             destination.Strings.Set("Title", new ProtectedString(
-                _host.Database.MemoryProtection.ProtectTitle, source.Strings.ReadSafe("Title")));
+                db.MemoryProtection.ProtectTitle, source.Strings.ReadSafe("Title")));
             destConfig.HttpRealm = sourceConfig.HttpRealm;
             destination.IconId = source.IconId;
             destination.CustomIconUuid = source.CustomIconUuid;
             if (!keepStoredUserName)
                 destination.Strings.Set("UserName", new ProtectedString(
-                    _host.Database.MemoryProtection.ProtectUserName, incomingUserName));
+                    db.MemoryProtection.ProtectUserName, incomingUserName));
             if (!keepStoredPassword)
                 destination.Strings.Set("Password", new ProtectedString(
-                    _host.Database.MemoryProtection.ProtectPassword, incomingPassword));
+                    db.MemoryProtection.ProtectPassword, incomingPassword));
             destConfig.Fields = sourceConfig.Fields;
 
             // This algorithm could probably be made more efficient (lots of O(n) operations
@@ -604,7 +604,7 @@ namespace KeePassRPC
 
             // These might not have changed but meh
             destination.Strings.Set("URL",
-                new ProtectedString(_host.Database.MemoryProtection.ProtectUrl, destURLs[0]));
+                new ProtectedString(db.MemoryProtection.ProtectUrl, destURLs[0]));
             destConfig.AltUrls = new string[0];
             if (destURLs.Count > 1)
                 destConfig.AltUrls = destURLs.GetRange(1, destURLs.Count - 1).ToArray();

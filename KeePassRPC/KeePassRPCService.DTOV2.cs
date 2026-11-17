@@ -191,10 +191,12 @@ namespace KeePassRPC
 
         /// <returns>true if the entry's icon was set from a usable icon in the DTO; false if the DTO
         /// had no icon or it could not be decoded (the entry then keeps the default icon)</returns>
-        private bool setPwEntryFromEntry2(PwEntry pwe, Entry2 entry)
+        private bool setPwEntryFromEntry2(PwEntry pwe, Entry2 entry, PwDatabase db)
         {
+            // The entry is written to this database, so its settings and memory protection apply
+            PwDatabase targetDb = db ?? _host.Database;
             EntryConfigv2 conf =
-                (new EntryConfigv1(_host.Database.GetKPRPCConfig().DefaultMatchAccuracy))
+                (new EntryConfigv1(targetDb.GetKPRPCConfig().DefaultMatchAccuracy))
                 .ConvertToV2(new GuidService());
             IGuidService guidService = new GuidService();
 
@@ -208,12 +210,12 @@ namespace KeePassRPC
                     if (incomingField.ValuePath == PwDefs.PasswordField)
                     {
                         pwe.Strings.Set(PwDefs.PasswordField,
-                            new ProtectedString(_host.Database.MemoryProtection.ProtectPassword, incomingField.Value));
+                            new ProtectedString(targetDb.MemoryProtection.ProtectPassword, incomingField.Value));
                     }
                     else if (incomingField.ValuePath == PwDefs.UserNameField)
                     {
                         pwe.Strings.Set(PwDefs.UserNameField,
-                            new ProtectedString(_host.Database.MemoryProtection.ProtectUserName, incomingField.Value));
+                            new ProtectedString(targetDb.MemoryProtection.ProtectUserName, incomingField.Value));
                     }
                 }
             }
@@ -243,7 +245,7 @@ namespace KeePassRPC
                         mc.UrlMatchMethod = MatchAccuracyMethod.Hostname;
                     }
 
-                    pwe.Strings.Set("URL", new ProtectedString(_host.Database.MemoryProtection.ProtectUrl, url ?? ""));
+                    pwe.Strings.Set("URL", new ProtectedString(targetDb.MemoryProtection.ProtectUrl, url ?? ""));
                 }
                 else
                     altUrls.Add(url);
@@ -255,7 +257,7 @@ namespace KeePassRPC
 
             // Set some of the string fields
             pwe.Strings.Set(PwDefs.TitleField,
-                new ProtectedString(_host.Database.MemoryProtection.ProtectTitle, entry.Title ?? ""));
+                new ProtectedString(targetDb.MemoryProtection.ProtectTitle, entry.Title ?? ""));
 
             // update the icon for this entry (in most cases we'll 
             // just detect that it is the same standard icon as before)
@@ -263,7 +265,7 @@ namespace KeePassRPC
             PwIcon iconId = PwIcon.Key;
             bool iconApplied = false;
             if (entry.Icon != null
-                && _iconConverter.dtoToIcon(ClientMetadata, entry.Icon, ref customIconUuid, ref iconId))
+                && _iconConverter.dtoToIcon(ClientMetadata, targetDb, entry.Icon, ref customIconUuid, ref iconId))
             {
                 if (ReferenceEquals(customIconUuid, PwUuid.Zero))
                     pwe.IconId = iconId;

@@ -480,12 +480,34 @@ KeePassRPC requires this port to be available: " + portNew + ". Technical detail
         }
 
 
-        public delegate object GetCustomIconDelegate(PwUuid uuid);
+        public delegate object GetCustomIconDelegate(PwUuid uuid, int size);
 
 
-        public Image GetCustomIcon(PwUuid uuid)
+        /// <summary>
+        /// Gets a custom icon from whichever open database holds it.
+        /// </summary>
+        /// <param name="uuid">The custom icon's UUID</param>
+        /// <param name="size">The width and height KeePass should scale the icon to, or a negative
+        /// value for the icon's original size</param>
+        /// <returns>The image, owned by KeePass (do not dispose it), or null if no open database has the icon</returns>
+        public Image GetCustomIcon(PwUuid uuid, int size)
         {
-            return _host.Database.GetCustomIcon(uuid);
+            // Icons of entries in non-active databases must resolve too, so search every open database
+            List<PwDatabase> openDatabases = null;
+            try
+            {
+                openDatabases = _host.MainWindow.DocumentManager.GetOpenDatabases();
+            }
+            catch (Exception)
+            {
+                // Fall back to the active database only
+            }
+
+            PwDatabase db = IconConverter.FindDatabaseWithCustomIcon(_host.Database, openDatabases, uuid);
+            if (db == null)
+                return null;
+
+            return size < 0 ? db.GetCustomIcon(uuid, -1, -1) : db.GetCustomIcon(uuid, size, size);
         }
 
         private void EnsureDBIconIsInKPRPCIconCache()
