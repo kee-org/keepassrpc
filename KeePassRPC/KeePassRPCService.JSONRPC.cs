@@ -881,6 +881,7 @@ namespace KeePassRPC
                     sp.SearchInTags = true;
 
                     searchGroup.SearchEntries(sp, output);
+                    SecretFieldGuard.RemovePasskeyOnlyMatches(sp, output);
 
                     foreach (PwEntry pwe in output)
                     {
@@ -1370,6 +1371,7 @@ namespace KeePassRPC
                     sp.SearchInTags = true;
 
                     searchGroup.SearchEntries(sp, output);
+                    SecretFieldGuard.RemovePasskeyOnlyMatches(sp, output);
 
                     foreach (PwEntry pwe in output)
                     {

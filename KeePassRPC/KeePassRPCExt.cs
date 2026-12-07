@@ -965,12 +965,12 @@ KeePassRPC requires this port to be available: " + portNew + ". Technical detail
 
         public string GetPwEntryString(PwEntry pwe, string name, PwDatabase db)
         {
-            return pwe.Strings.ReadSafe(name);
+            return SecretFieldGuard.ReadEntryString(pwe, name);
         }
 
         public string GetPwEntryStringFromDereferencableValue(PwEntry pwe, string name, PwDatabase db)
         {
-            return SprEngine.Compile(name, new SprContext(pwe, db, SprCompileFlags.All & ~SprCompileFlags.Run, false, false));
+            return SecretFieldGuard.SafeCompile(pwe, name, db);
         }
 
         public void InvokeMainThread(Delegate method, params object[] args)

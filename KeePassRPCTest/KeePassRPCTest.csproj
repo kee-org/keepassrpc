@@ -81,6 +81,7 @@
     <Compile Include="GenerateWithoutBackupTests.cs" />
     <Compile Include="PublicSuffixTestData.cs" />
     <Compile Include="IconConverterDatabaseTests.cs" />
+    <Compile Include="SecretFieldGuardTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
