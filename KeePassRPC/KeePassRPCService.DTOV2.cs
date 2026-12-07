@@ -63,8 +63,10 @@ namespace KeePassRPC
                                           (fieldPlaceholderHandling == PlaceholderHandling.Default &&
                                            dbDefaultPlaceholderHandlingEnabled);
 
+                // Raw values are returned without compiling, so they must be filtered here
+                string rawValue = SecretFieldGuard.FilterRawValue(pwe, field.Value);
                 string ffValue = field.ValuePath == "."
-                    ? field.Value
+                    ? rawValue
                     : _keePassRpcPlugin.GetPwEntryString(pwe, field.ValuePath, db);
 
                 string derefValue = enablePlaceholders
@@ -79,7 +81,7 @@ namespace KeePassRPC
                         {
                             ResolvedValue = derefValue,
                             ValuePath = field.ValuePath,
-                            Value = field.Value,
+                            Value = rawValue,
                             Uuid = field.Uuid,
                             MatcherConfigs = field.MatcherConfigs != null
                                 ? field.MatcherConfigs.Where(mc => mc != null).ToArray()

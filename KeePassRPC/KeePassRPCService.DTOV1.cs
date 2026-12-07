@@ -112,7 +112,9 @@ namespace KeePassRPC
                     htmlType = FormFieldType.FFTusername;
                 }
 
-                ffValue = ff.ValuePath == "." ? ff.Value : _keePassRpcPlugin.GetPwEntryString(pwe, ff.ValuePath, db);
+                ffValue = ff.ValuePath == "."
+                    ? SecretFieldGuard.FilterRawValue(pwe, ff.Value)
+                    : _keePassRpcPlugin.GetPwEntryString(pwe, ff.ValuePath, db);
 
                 string derefValue = enablePlaceholders
                     ? _keePassRpcPlugin.GetPwEntryStringFromDereferencableValue(pwe, ffValue, db)

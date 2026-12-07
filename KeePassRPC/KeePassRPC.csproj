@@ -269,6 +269,7 @@
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
     <Compile Include="RPCClientManagers.cs" />
+    <Compile Include="SecretFieldGuard.cs" />
     <Compile Include="SecureEdit.cs" />
     <Compile Include="SRP.cs" />
     <Compile Include="SrpPairing.cs" />
